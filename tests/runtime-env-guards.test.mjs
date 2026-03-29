@@ -33,9 +33,15 @@ describe('variant env guards', () => {
     );
   });
 
-  it('reuses buildVariant for SSR, Tauri, and localhost fallback paths', () => {
+  it('reuses buildVariant for SSR, Tauri, localhost-explicit-VITE_VARIANT, and localhost fallback paths', () => {
     const buildVariantUses = variantSrc.match(/return buildVariant;/g) ?? [];
-    assert.equal(buildVariantUses.length, 3, `Expected three buildVariant fallbacks, got ${buildVariantUses.length}`);
+    // Four expected paths:
+    //  1. SSR (typeof window === 'undefined')
+    //  2. Tauri: no valid stored variant → fall back to build-time value
+    //  3. Localhost: explicit VITE_VARIANT set (buildVariant !== 'full') → honour it over localStorage
+    //  4. Localhost: no stored variant → fall back to build-time value
+    assert.equal(buildVariantUses.length, 4, `Expected four buildVariant fallbacks, got ${buildVariantUses.length}`);
     assert.ok(variantSrc.includes("if (typeof window === 'undefined') return buildVariant;"), 'SSR should fall back to buildVariant');
+    assert.ok(variantSrc.includes("if (buildVariant !== 'full') return buildVariant;"), 'localhost explicit VITE_VARIANT should be honoured over localStorage');
   });
 });

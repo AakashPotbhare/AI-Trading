@@ -12,10 +12,13 @@
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-const DOCS_DIR = new URL('../docs/', import.meta.url).pathname;
+// Use fileURLToPath so percent-encoded characters (e.g. %20 for spaces) in the
+// project path are decoded to the real filesystem path before passing to fs APIs.
+const DOCS_DIR = fileURLToPath(new URL('../docs/', import.meta.url));
 
 // Parse .mintignore for excluded files/dirs
 const mintignorePath = join(DOCS_DIR, '.mintignore');

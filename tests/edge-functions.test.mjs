@@ -80,6 +80,13 @@ describe('Legacy api/*.js endpoint allowlist', () => {
     'story.js',
     'telegram-feed.js',
     'version.js',
+    // India market data proxies (Yahoo Finance / BSE edge proxies, added with IndiaTradeIQ panel)
+    'india-bse-sentiment.js',
+    'india-chart-structures.js',
+    'india-factor-scan.js',
+    'india-intraday-structures.js',
+    'india-market-snapshot.js',
+    'india-ohlcv.js',
   ]);
 
   const currentEndpoints = readdirSync(apiDir).filter(
