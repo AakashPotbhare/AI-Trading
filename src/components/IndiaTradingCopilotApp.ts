@@ -201,6 +201,12 @@ export class IndiaTradingCopilotApp extends Panel {
       this.renderNow();
       return;
     }
+    const filterJournal = target.closest<HTMLElement>('[data-filter-journal]')?.dataset['filterJournal'];
+    if (filterJournal) {
+      this.journalFilter = filterJournal as 'all' | 'winners' | 'losers';
+      this.renderNow();
+      return;
+    }
     if (target.closest('[data-refresh]')) {
       this.renderNow();
       return;
@@ -993,7 +999,7 @@ export class IndiaTradingCopilotApp extends Panel {
     const exitTrade = this.exitTradeId ? openTrades.find(t => t.id === this.exitTradeId) : null;
 
     const filterChip = (f: string, label: string) =>
-      `<span class="itc-filter-chip${this.journalFilter === f ? ' active' : ''}" style="cursor:pointer" onclick="void 0">${label}</span>`;
+      `<span class="itc-filter-chip${this.journalFilter === f ? ' active' : ''}" data-filter-journal="${f}">${label}</span>`;
 
     const filteredClosed = this.journalFilter === 'winners' ? closedTrades.filter(t => (t.pnl || 0) >= 0) :
       this.journalFilter === 'losers' ? closedTrades.filter(t => (t.pnl || 0) < 0) : closedTrades;
