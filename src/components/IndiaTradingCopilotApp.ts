@@ -1,6 +1,7 @@
 import '@/styles/india-trading-copilot.css';
 
 import { Panel } from './Panel';
+import { INDIA_SECTOR_SYMBOLS } from '@/config/india-trading';
 import { escapeHtml } from '@/utils/sanitize';
 import type { FinanceMorningCockpitSnapshot } from '@/services/finance-morning-cockpit';
 import type { IndiaMarketCalendarSnapshot } from '@/services/india-market-calendar';
@@ -122,6 +123,17 @@ export class IndiaTradingCopilotApp extends Panel {
   private factorTopIdeas: Array<{ symbol: string; factorScore: number; roc3m: number; currentPrice: number }> = [];
   private factorScanLoading = false;
 
+  // BSE Sentiment state
+  private bseSentiment = new Map<string, { sentimentScore: number; announcementCount: number; lastHeadline: string }>();
+
+  // F&O Options Chain state
+  private foChainData: { spot: number; atmStrike: number; pcr: number; maxPain: number; expiry: string; chain: Array<{ strike: number; ceOI: number; ceChangeOI: number; ceLTP: number; peOI: number; peChangeOI: number; peLTP: number }>; error?: string } | null = null;
+  private foLoading = false;
+
+  // IPO Tracker state
+  private ipoData: { open: any[]; upcoming: any[]; recentlyListed: any[]; lastUpdated: string; error?: string } | null = null;
+  private ipoLoading = false;
+
   constructor() {
     super({
       id: 'india-trading-copilot',
@@ -209,6 +221,26 @@ export class IndiaTradingCopilotApp extends Panel {
     }
     if (target.closest('[data-refresh]')) {
       this.renderNow();
+      return;
+    }
+
+    if (target.closest('[data-export-csv]')) {
+      const holdings = this.state.portfolio;
+      if (!holdings.length) return;
+      const header = 'Symbol,Qty,Avg Price,Current Price,Value,P&L,P&L%';
+      const rows = holdings.map(h => {
+        const val = (h.currentPrice || 0) * h.quantity;
+        const costBasis = h.averagePrice * h.quantity;
+        const pnl = val - costBasis;
+        const pnlPct = costBasis > 0 ? (pnl / costBasis) * 100 : 0;
+        return [h.symbol, h.quantity, h.averagePrice.toFixed(2), (h.currentPrice || 0).toFixed(2), val.toFixed(2), pnl.toFixed(2), pnlPct.toFixed(2) + '%'].join(',');
+      });
+      const csv = [header, ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `portfolio-${new Date().toISOString().split('T')[0]}.csv`; a.click();
+      URL.revokeObjectURL(url);
       return;
     }
 
@@ -469,6 +501,55 @@ export class IndiaTradingCopilotApp extends Panel {
     }
   }
 
+  private async fetchBseSentiment(symbol: string): Promise<void> {
+    const key = symbol.replace(/\.(NS|BO)$/, '');
+    if (this.bseSentiment.has(key)) return;
+    try {
+      const url = `/api/india-bse-sentiment?symbol=${encodeURIComponent(key)}`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      this.bseSentiment.set(key, {
+        sentimentScore: data.sentimentScore ?? 0,
+        announcementCount: data.announcementCount ?? 0,
+        lastHeadline: data.lastHeadline ?? '',
+      });
+      this.renderNow();
+    } catch { /* silent — sentiment is optional */ }
+  }
+
+  private async fetchFoChain(): Promise<void> {
+    if (this.foLoading || this.foChainData) return;
+    this.foLoading = true;
+    this.renderNow();
+    try {
+      const resp = await fetch('/api/india-fo-chain?index=NIFTY', { signal: AbortSignal.timeout(10000) });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      this.foChainData = await resp.json();
+    } catch (err) {
+      this.foChainData = { spot: 0, atmStrike: 0, pcr: 0, maxPain: 0, expiry: '', chain: [], error: err instanceof Error ? err.message : 'Failed' };
+    } finally {
+      this.foLoading = false;
+      this.renderNow();
+    }
+  }
+
+  private async fetchIpoData(): Promise<void> {
+    if (this.ipoLoading || this.ipoData) return;
+    this.ipoLoading = true;
+    this.renderNow();
+    try {
+      const resp = await fetch('/api/india-ipo', { signal: AbortSignal.timeout(10000) });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      this.ipoData = await resp.json();
+    } catch (err) {
+      this.ipoData = { open: [], upcoming: [], recentlyListed: [], lastUpdated: new Date().toISOString(), error: err instanceof Error ? err.message : 'Failed' };
+    } finally {
+      this.ipoLoading = false;
+      this.renderNow();
+    }
+  }
+
   private async switchChartRange(symbol: string, range: ChartRange): Promise<void> {
     this.chartRange = range;
     this.chartRangeLoading = true;
@@ -700,6 +781,7 @@ export class IndiaTradingCopilotApp extends Panel {
       <div class="itc-th">Action</div>
       <div class="itc-th">Pattern</div>
       <div class="itc-th">Confidence</div>
+      <div class="itc-th">Quant</div>
       <div class="itc-th" style="text-align:right">Entry / SL</div>
     </div>
     ${ideas.length > 0 ? ideas.map(item => this.renderTradeRow(item)).join('') : `<div style="padding:20px;text-align:center;color:var(--t3);font-size:12px">No trade ideas yet — data loading…</div>`}
@@ -714,13 +796,34 @@ export class IndiaTradingCopilotApp extends Panel {
     const conf = Math.round((item.confidence || 0));
     const entry = (item as any).entry ? `₹${Math.round((item as any).entry)}` : '';
     const sl = (item as any).stop || (item as any).stopLevel ? ` / SL ₹${Math.round((item as any).stop || (item as any).stopLevel || 0)}` : '';
+    const quant = this.quantScores.get(item.symbol);
+    const quantBadge = quant
+      ? `<span class="itc-quant-badge itc-quant-${quant.label.toLowerCase()}">${quant.score}</span>`
+      : `<span style="font-size:10px;color:var(--t3)">—</span>`;
     return `<div class="itc-trade-row" data-open-stock="${escapeHtml(item.symbol)}">
     <div class="itc-trade-row-main">
       <div><div class="itc-stock-sym">${escapeHtml(sym)}</div><div class="itc-stock-sector">${escapeHtml(item.title || '')}</div></div>
       <div><span class="itc-action-tag ${tagClass}">${action}</span></div>
       <div class="itc-cell-pattern">${escapeHtml(item.reason?.slice(0, 30) || '')}</div>
       <div class="itc-conf-cell"><div class="itc-conf-track"><div class="itc-conf-fill" style="width:${conf}%;background:${confColor}"></div></div><span class="itc-conf-num" style="color:${confColor}">${conf}%</span></div>
+      <div>${quantBadge}</div>
       <div style="text-align:right;font-size:10px;color:var(--t3)">${escapeHtml(entry)}${escapeHtml(sl)}</div>
+    </div>
+  </div>`;
+  }
+
+  private renderFactorRow(f: { symbol: string; factorScore: number; roc3m: number; currentPrice: number }): string {
+    const sym = f.symbol.replace(/\.(NS|BO)$/, '');
+    const scoreColor = f.factorScore > 20 ? 'var(--up)' : f.factorScore > 0 ? 'var(--accent)' : 'var(--dn)';
+    const confPct = Math.min(100, Math.max(0, Math.round(50 + f.factorScore / 2)));
+    return `<div class="itc-trade-row" data-open-stock="${escapeHtml(f.symbol)}">
+    <div class="itc-trade-row-main">
+      <div><div class="itc-stock-sym">${escapeHtml(sym)}</div><div class="itc-stock-sector">Factor Scan</div></div>
+      <div><span class="itc-action-tag ${f.factorScore > 0 ? 'itc-tag-buy' : 'itc-tag-sell'}">${f.factorScore > 0 ? 'BUY' : 'AVOID'}</span></div>
+      <div class="itc-cell-pattern">Factor Model</div>
+      <div class="itc-conf-cell"><div class="itc-conf-track"><div class="itc-conf-fill" style="width:${confPct}%;background:${scoreColor}"></div></div><span class="itc-conf-num" style="color:${scoreColor}">${confPct}%</span></div>
+      <div><span style="font-size:10px;font-family:var(--font-mono);color:${scoreColor}">${f.factorScore > 0 ? '+' : ''}${f.factorScore}</span></div>
+      <div style="text-align:right;font-size:10px;color:var(--t3)">₹${Math.round(f.currentPrice)}</div>
     </div>
   </div>`;
   }
@@ -820,6 +923,9 @@ export class IndiaTradingCopilotApp extends Panel {
   }
 
   private renderTradeIdeas(): string {
+    // Trigger factor scan in background
+    setTimeout(() => this.fetchFactorScan(), 200);
+
     const allIdeas = [
       ...(this.state.opportunityPriority?.items || []),
       ...(this.state.intraday?.items.map(i => ({
@@ -840,6 +946,12 @@ export class IndiaTradingCopilotApp extends Panel {
     const filterChip = (f: string, label: string) =>
       `<span class="itc-filter-chip${this.tradeFilter === f ? ' active' : ''}" data-filter-trade="${f}">${label}</span>`;
 
+    const factorRows = this.factorScanLoading
+      ? `<div style="padding:10px 14px;font-size:11px;color:var(--t3)">Running factor scan…</div>`
+      : this.factorTopIdeas.length > 0
+        ? this.factorTopIdeas.map(f => this.renderFactorRow(f)).join('')
+        : '';
+
     return `
     ${this.renderPageBar('Trade Ideas', `${allIdeas.length} ideas · ${new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short'})}`, '')}
     <div class="itc-content">
@@ -852,12 +964,13 @@ export class IndiaTradingCopilotApp extends Panel {
           <div class="itc-th">Action</div>
           <div class="itc-th">Pattern</div>
           <div class="itc-th">Confidence</div>
+          <div class="itc-th">Quant</div>
           <div class="itc-th" style="text-align:right">Entry / SL</div>
         </div>
         ${filtered.length > 0 ? filtered.map(item => this.renderTradeRow(item as any)).join('') : `<div style="padding:20px;text-align:center;color:var(--t3);font-size:12px">No ideas match filter</div>`}
+        ${factorRows}
       </div>
       ${this.renderAnalyseAnyStock()}
-      ${this.renderFactorScanSection()}
     </div>`;
   }
 
@@ -882,38 +995,99 @@ export class IndiaTradingCopilotApp extends Panel {
   }
 
   private renderIntelligence(): string {
-    const cockpitSummary = this.state.morningCockpit?.summary || 'Global macro data loading…';
+    const cockpit = this.state.morningCockpit;
     const regime = this.state.regime;
     const guardrails = this.state.riskControls?.guardrails || [];
-    const sectors = this.state.pulse.filter(p => ['HDFCBANK.NS','INFY.NS','SUNPHARMA.NS','RELIANCE.NS','TATAMOTORS.NS'].includes(p.symbol));
+
+    // Use INDIA_SECTOR_SYMBOLS for sector rotation — 10 sectors
+    const sectorRows = INDIA_SECTOR_SYMBOLS.map(sec => {
+      const q = this.state.pulse.find(p => p.symbol === sec.symbol);
+      const chg = q?.change ?? 0;
+      const price = q?.price != null ? q.price.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : 'N/A';
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--b1);font-size:12px">
+        <span style="color:var(--t2)">${escapeHtml(sec.name)}</span>
+        <div style="text-align:right">
+          <span style="font-family:var(--font-mono);color:var(--t1);font-size:11px">${escapeHtml(price)}</span>
+          <span class="${chg >= 0 ? 'up' : 'dn'}" style="font-family:var(--font-mono);font-size:11px;margin-left:8px">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    // BSE Sentiment — trigger for top 5 sectors, render results
+    const topSectors = INDIA_SECTOR_SYMBOLS.slice(0, 5);
+    topSectors.forEach(sec => { setTimeout(() => this.fetchBseSentiment(sec.symbol), 300); });
+    const sentimentRows = topSectors.map(sec => {
+      const key = sec.symbol.replace('.NS', '');
+      const sent = this.bseSentiment.get(key);
+      if (!sent) return `<div class="itc-sentiment-row"><span style="font-size:11px;color:var(--t2);flex:1">${escapeHtml(sec.name)}</span><span style="font-size:10px;color:var(--t3)">Loading…</span></div>`;
+      const score = sent.sentimentScore;
+      const barColor = score > 0.2 ? 'var(--up)' : score < -0.2 ? 'var(--dn)' : 'var(--warn)';
+      const barPct = Math.round((score + 1) / 2 * 100);
+      return `<div class="itc-sentiment-row">
+        <span style="font-size:11px;color:var(--t2);width:80px;flex-shrink:0">${escapeHtml(sec.name)}</span>
+        <div class="itc-sentiment-bar-wrap"><div class="itc-sentiment-fill" style="width:${barPct}%;background:${barColor}"></div></div>
+        <span style="font-size:10px;font-family:var(--font-mono);color:${barColor};width:36px;text-align:right">${score > 0 ? '+' : ''}${score.toFixed(2)}</span>
+        ${sent.lastHeadline ? `<span style="font-size:10px;color:var(--t3);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:120px" title="${escapeHtml(sent.lastHeadline)}">${escapeHtml(sent.lastHeadline.slice(0, 30))}…</span>` : ''}
+      </div>`;
+    }).join('');
+
+    // Morning cockpit stance
+    const stance = (cockpit as any)?.stance || '';
+    const stanceBadgeColor = stance === 'offensive' ? 'var(--up)' : stance === 'defensive' ? 'var(--dn)' : 'var(--accent)';
+    const actionPlan = (cockpit as any)?.actionPlan;
+    const macroContext = (cockpit as any)?.macroContext;
 
     return `
-    ${this.renderPageBar('Intelligence', 'Global macro · Regime · Sectors · Signals', '')}
+    ${this.renderPageBar('Intelligence', 'Macro · Regime · 10 Sectors · Sentiment', '')}
     <div class="itc-content">
       <div class="itc-intel-grid">
+
         <div class="itc-intel-panel">
-          <div class="itc-rp-label">Global Macro</div>
-          <div style="font-size:12px;color:var(--t2);line-height:1.7">${escapeHtml(cockpitSummary)}</div>
-          ${regime ? `<div style="margin-top:10px;font-size:11px;color:var(--t3)">${escapeHtml(regime.summary || '')}</div>` : ''}
+          <div class="itc-rp-label">Morning Cockpit</div>
+          ${cockpit ? `
+            ${stance ? `<span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;background:${stanceBadgeColor}22;color:${stanceBadgeColor};margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">${escapeHtml(stance)}</span>` : ''}
+            <div style="font-size:12px;color:var(--t2);line-height:1.7">${escapeHtml(cockpit.summary || '')}</div>
+            ${macroContext ? `<div style="margin-top:8px;font-size:11px;color:var(--t3);line-height:1.6">${escapeHtml(macroContext)}</div>` : ''}
+          ` : `<div style="font-size:12px;color:var(--t3)">Intelligence data loading…</div>`}
         </div>
+
         <div class="itc-intel-panel">
-          <div class="itc-rp-label">Risk Guardrails</div>
-          ${guardrails.length > 0 ? `<ul style="list-style:none;padding:0;display:flex;flex-direction:column;gap:6px">${guardrails.map(g => `<li style="font-size:12px;color:var(--t2);padding-left:8px;border-left:2px solid var(--dn)">${escapeHtml(g)}</li>`).join('')}</ul>` : `<div style="font-size:12px;color:var(--t3)">No active guardrails</div>`}
+          <div class="itc-rp-label">Action Plan</div>
+          ${actionPlan ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${actionPlan.openingBias ? `<div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px">Opening Bias</div><div style="font-size:12px;color:var(--t2)">${escapeHtml(actionPlan.openingBias)}</div></div>` : ''}
+              ${actionPlan.waitFor ? `<div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px">Wait For</div><div style="font-size:12px;color:var(--t2)">${escapeHtml(actionPlan.waitFor)}</div></div>` : ''}
+              ${actionPlan.invalidation ? `<div><div style="font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:2px">Invalidation</div><div style="font-size:12px;color:var(--dn)">${escapeHtml(actionPlan.invalidation)}</div></div>` : ''}
+            </div>
+          ` : `<div style="font-size:12px;color:var(--t2);line-height:1.7">${escapeHtml(regime?.summary || 'Action plan loading…')}</div>`}
         </div>
+
         <div class="itc-intel-panel">
-          <div class="itc-rp-label">Sector Pulse</div>
-          ${sectors.length > 0 ? sectors.map(s => {
-            const chg = s.change ?? 0;
-            return `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px"><span style="color:var(--t2)">${escapeHtml(s.symbol.replace('.NS',''))}</span><span class="${chg >= 0 ? 'up' : 'dn'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span></div>`;
-          }).join('') : `<div style="font-size:12px;color:var(--t3)">Loading sector data…</div>`}
+          <div class="itc-rp-label">Sector Rotation — 10 Sectors</div>
+          ${sectorRows || `<div style="font-size:12px;color:var(--t3)">Loading sector data…</div>`}
         </div>
+
         <div class="itc-intel-panel">
           <div class="itc-rp-label">Market Regime</div>
           ${regime ? `
-            <div style="font-size:24px;font-weight:600;font-family:var(--font-mono);margin-bottom:6px;color:${regime.state === 'trend-up' ? 'var(--up)' : regime.state === 'high-volatility' ? 'var(--dn)' : 'var(--warn)'}">${escapeHtml(regime.state === 'trend-up' ? 'BULLISH' : regime.state === 'high-volatility' ? 'VOLATILE' : 'NEUTRAL')}</div>
-            <div style="font-size:11px;color:var(--t3)">${escapeHtml(regime.posture || regime.state)}</div>
+            <div style="font-size:22px;font-weight:600;font-family:var(--font-mono);margin-bottom:6px;color:${regime.state === 'trend-up' ? 'var(--up)' : regime.state === 'high-volatility' ? 'var(--dn)' : 'var(--warn)'}">${escapeHtml(regime.state === 'trend-up' ? 'BULLISH' : regime.state === 'high-volatility' ? 'VOLATILE' : 'NEUTRAL')}</div>
+            <div style="font-size:11px;color:var(--t3);margin-bottom:8px">${escapeHtml(regime.posture || regime.state)}</div>
+            ${regime.summary ? `<div style="font-size:11px;color:var(--t2);line-height:1.6">${escapeHtml(regime.summary)}</div>` : ''}
           ` : `<div style="font-size:12px;color:var(--t3)">Regime loading…</div>`}
         </div>
+
+        <div class="itc-intel-panel">
+          <div class="itc-rp-label">Risk Guardrails</div>
+          ${guardrails.length > 0
+            ? `<ul style="list-style:none;padding:0;display:flex;flex-direction:column;gap:6px">${guardrails.map(g => `<li style="font-size:12px;color:var(--t2);padding-left:8px;border-left:2px solid var(--dn)">${escapeHtml(g)}</li>`).join('')}</ul>`
+            : `<div style="font-size:12px;color:var(--t3)">No active guardrails</div>`}
+        </div>
+
+        <div class="itc-intel-panel">
+          <div class="itc-rp-label">News Sentiment — BSE</div>
+          ${sentimentRows || `<div style="font-size:12px;color:var(--t3)">Loading sentiment…</div>`}
+        </div>
+
       </div>
     </div>`;
   }
@@ -926,7 +1100,7 @@ export class IndiaTradingCopilotApp extends Panel {
     const pnlPct = summaryInvested > 0 ? (pnl / summaryInvested) * 100 : 0;
 
     return `
-    ${this.renderPageBar('Portfolio', `${holdings.length} holdings · Upstox linked`, `<button class="itc-btn">Export</button>`)}
+    ${this.renderPageBar('Portfolio', `${holdings.length} holdings · Upstox linked`, `<button class="itc-btn" data-export-csv="1">Export CSV</button>`)}
     <div class="itc-content">
       <div class="itc-stat-row">
         <div class="itc-stat-card"><div class="itc-stat-card-label">Total Value</div><div class="itc-stat-card-value">${formatMoney(summaryCurrent, 0)}</div><div class="itc-stat-card-sub">Current value</div></div>
@@ -1062,61 +1236,136 @@ export class IndiaTradingCopilotApp extends Panel {
   }
 
   private renderIPO(): string {
+    // Trigger data fetch
+    setTimeout(() => this.fetchIpoData(), 100);
+
+    const data = this.ipoData;
+    const lastUpdated = data?.lastUpdated ? new Date(data.lastUpdated).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+
+    const ipoCard = (ipo: any, showListGain = false) => {
+      const gmpBadge = ipo.gmp != null
+        ? `<span class="${ipo.gmp >= 0 ? 'up' : 'dn'}" style="font-family:var(--font-mono);font-size:11px">${ipo.gmp >= 0 ? '+' : ''}₹${ipo.gmp}</span>`
+        : `<span style="color:var(--t3);font-size:11px">GMP N/A</span>`;
+      const subBar = ipo.subscriptionX != null
+        ? `<div class="itc-conf-track" style="margin-top:4px"><div class="itc-conf-fill" style="width:${Math.min(100, ipo.subscriptionX)}%;background:var(--up)"></div></div><div style="font-size:10px;color:var(--t3);margin-top:3px">${ipo.subscriptionX}× subscribed</div>`
+        : '';
+      return `<div class="itc-ipo-card">
+        <div style="font-size:12px;font-weight:600;color:var(--t1);margin-bottom:3px">${escapeHtml(ipo.name || 'Unknown')}</div>
+        ${ipo.priceBand ? `<div style="font-size:11px;color:var(--t2);margin-bottom:4px">₹${escapeHtml(ipo.priceBand)}</div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">
+          <span style="color:var(--t3)">GMP</span>${gmpBadge}
+        </div>
+        ${subBar}
+        ${ipo.openDate || ipo.closeDate ? `<div style="font-size:10px;color:var(--t3);margin-top:4px">${escapeHtml(ipo.openDate || '')} – ${escapeHtml(ipo.closeDate || '')}</div>` : ''}
+        ${ipo.lotSize ? `<div style="font-size:10px;color:var(--t3)">Lot: ${ipo.lotSize} shares</div>` : ''}
+        ${showListGain && ipo.listGain != null ? `<div style="font-size:11px;font-family:var(--font-mono);margin-top:4px" class="${ipo.listGain >= 0 ? 'up' : 'dn'}">${ipo.listGain >= 0 ? '+' : ''}${ipo.listGain}% listing gain</div>` : ''}
+        ${showListGain && ipo.listPrice != null ? `<div style="font-size:10px;color:var(--t3)">Listed at ₹${ipo.listPrice}</div>` : ''}
+      </div>`;
+    };
+
+    if (this.ipoLoading) {
+      return `
+      ${this.renderPageBar('IPO Tracker', 'Open · Upcoming · Listed', '')}
+      <div class="itc-content"><div class="itc-intel-panel"><div style="font-size:12px;color:var(--t3);text-align:center;padding:20px">Loading IPO data…</div></div></div>`;
+    }
+
     return `
-    ${this.renderPageBar('IPO Tracker', 'Open · Upcoming · Listed', '')}
+    ${this.renderPageBar('IPO Tracker', `Open · Upcoming · Listed${lastUpdated ? ` · Updated ${lastUpdated}` : ''}`, '')}
     <div class="itc-content">
       <div class="itc-intel-grid" style="grid-template-columns:1fr 1fr 1fr">
         <div class="itc-intel-panel">
-          <div class="itc-rp-label">Open Now</div>
-          <div class="itc-stock-sym" style="margin-bottom:4px">Ola Electric 2.0</div>
-          <div style="font-size:12px;color:var(--t2);margin-bottom:8px">Price Band: ₹72–76</div>
-          <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:var(--t3)">GMP</span><span class="up">+₹18</span></div>
-          <div class="itc-conf-track" style="margin-top:6px"><div class="itc-conf-fill" style="width:85%;background:var(--up)"></div></div>
-          <div style="font-size:10px;color:var(--t3);margin-top:4px">85× subscribed</div>
+          <div class="itc-ipo-section-label">Open Now</div>
+          ${data && data.open.length > 0
+            ? data.open.map(ipo => ipoCard(ipo)).join('')
+            : `<div style="font-size:12px;color:var(--t3)">No open IPOs this week</div>`}
         </div>
         <div class="itc-intel-panel">
-          <div class="itc-rp-label">Upcoming</div>
-          <div class="itc-stock-sym" style="margin-bottom:4px">Meesho</div>
-          <div style="font-size:12px;color:var(--t2);margin-bottom:8px">Price Band: TBD</div>
-          <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:var(--t3)">GMP</span><span class="warn">Unlisted</span></div>
-          <div style="font-size:10px;color:var(--t3);margin-top:8px">Opens: Q2 2026</div>
+          <div class="itc-ipo-section-label">Upcoming</div>
+          ${data && data.upcoming.length > 0
+            ? data.upcoming.map(ipo => ipoCard(ipo)).join('')
+            : `<div style="font-size:12px;color:var(--t3)">No upcoming IPOs found</div>`}
         </div>
         <div class="itc-intel-panel">
-          <div class="itc-rp-label">Recently Listed</div>
-          <div class="itc-stock-sym" style="margin-bottom:4px">NTPC Green</div>
-          <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--t3)">Issue Price</span><span>₹108</span></div>
-          <div style="display:flex;justify-content:space-between;font-size:11px"><span style="color:var(--t3)">Listing Gain</span><span class="up">+23.1%</span></div>
+          <div class="itc-ipo-section-label">Recently Listed</div>
+          ${data && data.recentlyListed.length > 0
+            ? data.recentlyListed.map(ipo => ipoCard(ipo, true)).join('')
+            : `<div style="font-size:12px;color:var(--t3)">No recently listed IPOs</div>`}
         </div>
       </div>
+      ${data?.error ? `<div style="font-size:11px;color:var(--warn);padding:8px 14px;background:var(--warn-dim);border-radius:4px">⚠ IPO data unavailable: ${escapeHtml(data.error)}</div>` : ''}
     </div>`;
   }
 
   private renderFO(): string {
+    // Trigger data fetch
+    setTimeout(() => this.fetchFoChain(), 100);
+
+    const fo = this.foChainData;
+    const vix = this.state.pulse.find(p => p.symbol === '^INDIAVIX')?.price;
+    const fmtOI = (oi: number) => oi >= 100000 ? `${(oi / 100000).toFixed(1)}L` : oi >= 1000 ? `${(oi / 1000).toFixed(0)}K` : String(oi);
+    const fmtChgOI = (v: number) => v === 0 ? '—' : `${v > 0 ? '+' : ''}${fmtOI(Math.abs(v))}`;
+
+    const chainRows = fo && fo.chain.length > 0
+      ? fo.chain.map(row => {
+          const isAtm = Math.abs(row.strike - fo.atmStrike) < 50;
+          const rowStyle = isAtm ? 'background:var(--s3);' : '';
+            return `<div style="display:grid;grid-template-columns:80px 70px 80px 80px 70px 80px;font-size:11px;font-family:var(--font-mono);padding:5px 0;border-bottom:1px solid var(--b1);align-items:center;${rowStyle}">
+            <span style="color:var(--t2)">${fmtOI(row.ceOI)}</span>
+            <span class="${row.ceChangeOI >= 0 ? 'up' : 'dn'}">${fmtChgOI(row.ceChangeOI)}</span>
+            <span style="color:${isAtm ? 'var(--accent)' : 'var(--t1)'};font-weight:${isAtm ? '700' : '600'}">${row.strike.toLocaleString('en-IN')}</span>
+            <span class="${row.peChangeOI >= 0 ? 'up' : 'dn'}">${fmtChgOI(row.peChangeOI)}</span>
+            <span style="color:var(--t2)">${fmtOI(row.peOI)}</span>
+            <span style="color:var(--accent)">${row.ceOI > 0 ? (row.peOI / row.ceOI).toFixed(2) : '—'}</span>
+          </div>`;
+        }).join('')
+      : '';
+
+    if (this.foLoading) {
+      return `
+      ${this.renderPageBar('F&O Analysis', 'Options chain · PCR · Max Pain', '')}
+      <div class="itc-content"><div class="itc-intel-panel"><div style="font-size:12px;color:var(--t3);text-align:center;padding:20px">Loading F&O data…</div></div></div>`;
+    }
+
+    const pcrLabel = fo?.pcr != null ? fo.pcr.toFixed(2) : '—';
+    const atmLabel = fo?.atmStrike ? fo.atmStrike.toLocaleString('en-IN') : '—';
+    const maxPainLabel = fo?.maxPain ? fo.maxPain.toLocaleString('en-IN') : '—';
+    const vixLabel = vix != null ? vix.toFixed(1) : '—';
+    const pcrBullish = fo?.pcr != null && fo.pcr > 1.2;
+
     return `
-    ${this.renderPageBar('F&O Analysis', 'Options chain · PCR · Max Pain', '')}
+    ${this.renderPageBar('F&O Analysis', `Options chain · PCR · Max Pain${fo?.expiry ? ` · Expiry: ${fo.expiry}` : ''}`, '')}
     <div class="itc-content">
       <div class="itc-stat-row">
-        <div class="itc-stat-card"><div class="itc-stat-card-label">PCR</div><div class="itc-stat-card-value">1.28</div><div class="itc-stat-card-sub">Put/Call ratio</div></div>
-        <div class="itc-stat-card"><div class="itc-stat-card-label">ATM Strike</div><div class="itc-stat-card-value" style="color:var(--accent)">24,300</div><div class="itc-stat-card-sub">Nifty nearest</div></div>
-        <div class="itc-stat-card"><div class="itc-stat-card-label">Max Pain</div><div class="itc-stat-card-value">24,200</div><div class="itc-stat-card-sub">Expiry target</div></div>
-        <div class="itc-stat-card"><div class="itc-stat-card-label">India VIX</div><div class="itc-stat-card-value">${this.state.pulse.find(p=>p.symbol==='^INDIAVIX')?.price?.toFixed(1) ?? '14.2'}</div><div class="itc-stat-card-sub">Implied vol</div></div>
+        <div class="itc-stat-card">
+          <div class="itc-stat-card-label">PCR</div>
+          <div class="itc-stat-card-value" style="color:${pcrBullish ? 'var(--up)' : 'var(--warn)'}">${pcrLabel}</div>
+          <div class="itc-stat-card-sub">${pcrBullish ? 'Bullish (>1.2)' : 'Neutral'} · Put/Call</div>
+        </div>
+        <div class="itc-stat-card">
+          <div class="itc-stat-card-label">ATM Strike</div>
+          <div class="itc-stat-card-value" style="color:var(--accent)">${atmLabel}</div>
+          <div class="itc-stat-card-sub">Nifty nearest</div>
+        </div>
+        <div class="itc-stat-card">
+          <div class="itc-stat-card-label">Max Pain</div>
+          <div class="itc-stat-card-value">${maxPainLabel}</div>
+          <div class="itc-stat-card-sub">Expiry target</div>
+        </div>
+        <div class="itc-stat-card">
+          <div class="itc-stat-card-label">India VIX</div>
+          <div class="itc-stat-card-value" style="color:${vix != null && vix > 20 ? 'var(--dn)' : vix != null && vix < 14 ? 'var(--up)' : 'var(--warn)'}">${vixLabel}</div>
+          <div class="itc-stat-card-sub">Implied vol</div>
+        </div>
       </div>
       <div class="itc-intel-panel">
-        <div class="itc-rp-label">Options Chain — Nifty (Weekly)</div>
-        <div style="font-size:11px;color:var(--t3);margin-bottom:8px">Live options data requires F&O subscription — showing sample data</div>
-        <div style="display:grid;grid-template-columns:80px 70px 80px 80px 70px 80px;font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;padding:4px 0;border-bottom:1px solid var(--b1)">
-          <span>CE OI</span><span>CE Chg</span><span>Strike</span><span>PE Chg</span><span>PE OI</span><span>PCR</span>
-        </div>
-        ${[24500,24400,24300,24200,24100].map(strike => `
-          <div style="display:grid;grid-template-columns:80px 70px 80px 80px 70px 80px;font-size:11px;font-family:var(--font-mono);padding:5px 0;border-bottom:1px solid var(--b1);align-items:center">
-            <span style="color:var(--t2)">${(Math.random()*5+1).toFixed(1)}L</span>
-            <span class="dn">-${(Math.random()*20).toFixed(0)}K</span>
-            <span style="color:var(--t1);font-weight:600">${strike.toLocaleString()}</span>
-            <span class="up">+${(Math.random()*20).toFixed(0)}K</span>
-            <span style="color:var(--t2)">${(Math.random()*8+2).toFixed(1)}L</span>
-            <span style="color:var(--accent)">${(Math.random()*0.5+1).toFixed(2)}</span>
+        <div class="itc-rp-label">Options Chain — Nifty Weekly</div>
+        ${fo?.error ? `<div style="font-size:11px;color:var(--warn);margin-bottom:8px">⚠ NSE options data temporarily unavailable — ${escapeHtml(fo.error)}</div>` : ''}
+        ${fo && fo.chain.length > 0 ? `
+          <div style="display:grid;grid-template-columns:80px 70px 80px 80px 70px 80px;font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;padding:4px 0;border-bottom:1px solid var(--b1)">
+            <span>CE OI</span><span>CE Chg</span><span>Strike</span><span>PE Chg</span><span>PE OI</span><span>PCR</span>
           </div>
-        `).join('')}
+          ${chainRows}
+        ` : fo?.error ? '' : `<div style="font-size:12px;color:var(--t3);padding:12px 0">No chain data available</div>`}
       </div>
     </div>`;
   }
@@ -1237,12 +1486,34 @@ export class IndiaTradingCopilotApp extends Panel {
     const tone = actionTone(pattern.suggestedAction);
     const slPoints = pattern.suggestedSL != null ? Math.abs(pattern.currentPrice - pattern.suggestedSL) : 0;
     const qty = slPoints > 0 ? Math.max(1, Math.round((this.state.riskControls?.maxRiskPerTradeRs || 0) / slPoints)) : 0;
+    const symKey = this.stockModalSymbol.replace(/\.(NS|BO)$/, '');
+    const sent = this.bseSentiment.get(symKey);
+    const quant = this.quantScores.get(pattern.symbol) || this.quantScores.get(this.stockModalSymbol);
+
+    const sentimentBadge = sent
+      ? (() => {
+          const s = sent.sentimentScore;
+          const color = s > 0.2 ? 'var(--up)' : s < -0.2 ? 'var(--dn)' : 'var(--warn)';
+          return `<div style="margin-top:10px;padding:8px 10px;background:var(--s2);border:1px solid var(--b1);border-radius:4px">
+            <div style="font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--t3);margin-bottom:4px">BSE Sentiment</div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;overflow:hidden"><div style="width:${Math.round((s+1)/2*100)}%;height:100%;background:${color};border-radius:2px"></div></div>
+              <span style="font-size:11px;font-family:var(--font-mono);color:${color}">${s > 0 ? '+' : ''}${s.toFixed(2)}</span>
+            </div>
+            ${sent.lastHeadline ? `<div style="font-size:10px;color:var(--t3);margin-top:4px">${escapeHtml(sent.lastHeadline.slice(0, 60))}${sent.lastHeadline.length > 60 ? '…' : ''}</div>` : ''}
+          </div>`;
+        })()
+      : '';
+
+    const quantBadge = quant
+      ? `<span class="itc-quant-badge itc-quant-${quant.label.toLowerCase()}" style="margin-left:6px">Quant: ${quant.score}</span>`
+      : '';
 
     return `
     <div class="itc-rp-label">Pattern Analysis</div>
     <div class="itc-verdict-row">
       <div class="itc-verd-item"><div class="itc-verd-label">Action</div><div class="itc-verd-val" style="color:${tone === 'buy' ? 'var(--up)' : tone === 'caution' ? 'var(--dn)' : 'var(--accent)'}">${escapeHtml(pattern.suggestedAction)}</div></div>
-      <div class="itc-verd-item"><div class="itc-verd-label">Confidence</div><div class="itc-verd-val">${escapeHtml(pattern.confidence)}</div></div>
+      <div class="itc-verd-item"><div class="itc-verd-label">Confidence</div><div class="itc-verd-val">${escapeHtml(pattern.confidence)}${quantBadge}</div></div>
       <div class="itc-verd-item"><div class="itc-verd-label">Pattern</div><div class="itc-verd-val" style="font-size:11px">${escapeHtml(pattern.pattern)}</div></div>
     </div>
     <div class="itc-explanation" style="margin:12px 0">${escapeHtml(pattern.explanation)}</div>
@@ -1257,7 +1528,8 @@ export class IndiaTradingCopilotApp extends Panel {
       ${pattern.atResistance ? '<span class="itc-ind-tag itc-ind-dn">Near Resistance</span>' : ''}
       <span class="itc-ind-tag">${escapeHtml(pattern.durationDays)}</span>
     </div>
-    <button class="itc-btn itc-btn-primary" data-practice-symbol="${escapeHtml(pattern.symbol)}" style="width:100%">Paper Trade this Setup</button>
+    ${sentimentBadge}
+    <button class="itc-btn itc-btn-primary" data-practice-symbol="${escapeHtml(pattern.symbol)}" style="width:100%;margin-top:10px">Paper Trade this Setup</button>
     ${this.expandedAi.has('modal-ai') ? this.renderAiPanel() : `<button class="itc-btn" data-ai-expand="modal-ai" style="width:100%;margin-top:8px">🤖 AI Analysis</button>`}
   `;
   }
@@ -1271,6 +1543,8 @@ export class IndiaTradingCopilotApp extends Panel {
     this.aiResult = null;
     this.expandedAi.clear();
     this.renderNow();
+    // Trigger BSE sentiment alongside pattern analysis
+    void this.fetchBseSentiment(symbol);
     try {
       const sym = symbol.endsWith('.NS') || symbol.startsWith('^') ? symbol : `${symbol}.NS`;
       this.stockModalPattern = await analyzeStockPattern(sym);
@@ -1318,35 +1592,6 @@ export class IndiaTradingCopilotApp extends Panel {
   }
 
 
-  private renderFactorScanSection(): string {
-    // Trigger scan in background
-    setTimeout(() => this.fetchFactorScan(), 200);
-
-    if (this.factorScanLoading) {
-      return `<article class="itc-card">
-      <div class="itc-section-head slim"><div><h2>Factor Scan — Nifty 100</h2><p>Scanning 30 liquid stocks…</p></div></div>
-      <div class="itc-loading-row">Running factor analysis…</div>
-    </article>`;
-    }
-    if (this.factorTopIdeas.length === 0) return '';
-
-    return `<article class="itc-card">
-    <div class="itc-section-head slim">
-      <div>
-        <h2>Factor Scan — Nifty 100</h2>
-        <p>Top stocks by momentum + volume accumulation factor model.</p>
-      </div>
-    </div>
-    <div class="itc-factor-grid">
-      ${this.factorTopIdeas.slice(0, 4).map(f => `
-        <article class="itc-factor-card" data-quick-symbol="${escapeHtml(f.symbol)}" role="button" tabindex="0">
-          <div class="itc-factor-sym">${escapeHtml(f.symbol.replace(/\.(NS|BO)$/, ''))}</div>
-          <div class="itc-factor-score ${f.factorScore > 0 ? 'itc-pos' : 'itc-neg'}">${f.factorScore > 0 ? '+' : ''}${f.factorScore}</div>
-          <div class="itc-factor-roc">${f.roc3m > 0 ? '+' : ''}${f.roc3m}% (3m)</div>
-        </article>`).join('')}
-    </div>
-  </article>`;
-  }
 
 
   private renderAiPanel(): string {

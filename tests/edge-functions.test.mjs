@@ -84,7 +84,9 @@ describe('Legacy api/*.js endpoint allowlist', () => {
     'india-bse-sentiment.js',
     'india-chart-structures.js',
     'india-factor-scan.js',
+    'india-fo-chain.js',
     'india-intraday-structures.js',
+    'india-ipo.js',
     'india-market-snapshot.js',
     'india-ohlcv.js',
   ]);

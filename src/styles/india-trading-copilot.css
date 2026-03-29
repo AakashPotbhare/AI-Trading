@@ -87,13 +87,13 @@
 
 /* ── I: Trade table ───────────────────────────────── */
 .itc-trade-cards { display:flex; flex-direction:column; gap:0; background:var(--s1); border:1px solid var(--b1); border-radius:6px; overflow:hidden }
-.itc-trade-table-hdr { display:grid; grid-template-columns:180px 60px 80px 1fr 90px; gap:0; padding:7px 14px; border-bottom:1px solid var(--b1); background:var(--s2) }
+.itc-trade-table-hdr { display:grid; grid-template-columns:180px 60px 80px 1fr 60px 90px; gap:0; padding:7px 14px; border-bottom:1px solid var(--b1); background:var(--s2) }
 .itc-th { font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--t3) }
 .itc-trade-row { border-bottom:1px solid var(--b1); cursor:pointer; transition:background .1s }
 .itc-trade-row:last-child { border-bottom:none }
 .itc-trade-row:hover { background:var(--s2) }
 .itc-trade-row.expanded { background:var(--s2); border-bottom:none }
-.itc-trade-row-main { display:grid; grid-template-columns:180px 60px 80px 1fr 90px; gap:0; padding:10px 14px; align-items:center }
+.itc-trade-row-main { display:grid; grid-template-columns:180px 60px 80px 1fr 60px 90px; gap:0; padding:10px 14px; align-items:center }
 .itc-stock-sym { font-size:13px; font-weight:600; color:var(--t1); font-family:var(--font-mono); letter-spacing:-.01em }
 .itc-stock-sector { font-size:10px; color:var(--t3); margin-top:1px }
 .itc-action-tag { display:inline-block; font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; padding:2px 7px; border-radius:3px }
@@ -196,9 +196,20 @@
 /* Quant score badges */
 .itc-card-top-row { display:flex; align-items:center; gap:6px; margin-bottom:6px }
 .itc-quant-badge { font-size:9px; font-weight:800; letter-spacing:.05em; border-radius:3px; padding:1px 4px }
-.itc-quant-strong   { background:rgba(49,208,170,0.15); color:#31d0aa }
-.itc-quant-moderate { background:rgba(246,189,74,0.15); color:#f6bd4a }
-.itc-quant-weak     { background:rgba(255,107,124,0.15); color:#ff6b7c }
+.itc-quant-strong   { background:rgba(49,208,170,0.15); color:var(--up) }
+.itc-quant-moderate { background:rgba(246,189,74,0.15); color:var(--accent) }
+.itc-quant-weak     { background:rgba(255,107,124,0.15); color:var(--warn) }
+.itc-quant-negative { background:rgba(239,68,68,0.15); color:var(--dn) }
+
+/* Sentiment bar */
+.itc-sentiment-row { display:flex; align-items:center; gap:8px; padding:4px 0 }
+.itc-sentiment-bar-wrap { flex:1; height:4px; background:var(--b1); border-radius:2px; overflow:hidden }
+.itc-sentiment-fill { height:100%; border-radius:2px; transition:width .3s }
+
+/* IPO card section label */
+.itc-ipo-section-label { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--t3); margin-bottom:10px; padding-bottom:5px; border-bottom:1px solid var(--b1) }
+.itc-ipo-card { border-bottom:1px solid var(--b1); padding:10px 0 }
+.itc-ipo-card:last-child { border-bottom:none }
 
 /* Factor scan grid */
 .itc-factor-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; padding:0 0 4px }

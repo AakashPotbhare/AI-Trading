@@ -4,6 +4,7 @@ import { resolve, dirname, extname } from 'path';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { brotliCompress } from 'zlib';
 import { promisify } from 'util';
+import * as https from 'https';
 import pkg from './package.json';
 import { VARIANT_META } from './src/config/variant-meta';
 
@@ -79,7 +80,7 @@ function htmlVariantPlugin(): Plugin {
       // before CSS loads. Web builds always use 'full' — runtime hostname detection handles variants.
       if (activeVariant !== 'full') {
         result = result.replace(
-          /if\(v\)document\.documentElement\.dataset\.variant=v;/,
+          /if\(v\)document\.documentElement\.dataset\.variant=v;else document\.documentElement\.removeAttribute\('data-variant'\);/,
           `v='${activeVariant}';document.documentElement.dataset.variant=v;`
         );
       }
@@ -575,6 +576,287 @@ function youtubeLivePlugin(): Plugin {
   };
 }
 
+/** Promisified https GET that returns { status, headers, body } */
+function httpsGet(url: string, reqHeaders: Record<string, string>): Promise<{ status: number; headers: Record<string, string | string[]>; body: string }> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const options: https.RequestOptions = {
+      hostname: parsed.hostname,
+      path: parsed.pathname + parsed.search,
+      headers: reqHeaders,
+      timeout: 10000,
+    };
+    https.get(options, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => { body += chunk; });
+      res.on('end', () => {
+        resolve({ status: res.statusCode ?? 0, headers: res.headers as Record<string, string | string[]>, body });
+      });
+    }).on('error', reject).on('timeout', function(this: ReturnType<typeof https.get>) { this.destroy(new Error('Timeout')); });
+  });
+}
+
+function indiaChartStructuresPlugin(): Plugin {
+  const YF_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart';
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+
+  function chartMean(vals: number[]) { return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : 0; }
+  function chartRound(v: number): number | null { return Number.isFinite(v) ? Number(v.toFixed(2)) : null; }
+
+  async function fetchChartStructure(symbol: string): Promise<any> {
+    const resp = await fetch(`${YF_CHART}/${encodeURIComponent(symbol)}?range=3mo&interval=1d&includePrePost=false&events=div,splits`, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!resp.ok) return null;
+    const data: any = await resp.json().catch(() => null);
+    if (!data) return null;
+    const result = data?.chart?.result?.[0];
+    const quote = result?.indicators?.quote?.[0];
+    const timestamps: number[] = result?.timestamp || [];
+    const highs: number[] = quote?.high || [];
+    const lows: number[] = quote?.low || [];
+    const closes: number[] = quote?.close || [];
+    const candles: { high: number; low: number; close: number }[] = [];
+    for (let i = 0; i < timestamps.length; i++) {
+      const h = highs[i]; const l = lows[i]; const c = closes[i];
+      if ([h, l, c].every(v => typeof v === 'number' && Number.isFinite(v))) candles.push({ high: h, low: l, close: c });
+    }
+    if (candles.length < 25) return null;
+    const latest = candles[candles.length - 1];
+    const prior20 = candles.slice(-21, -1);
+    const recent10 = candles.slice(-10);
+    const close10 = recent10.map(c => c.close);
+    const close20 = candles.slice(-20).map(c => c.close);
+    const high20 = Math.max(...prior20.map(c => c.high));
+    const low20 = Math.min(...prior20.map(c => c.low));
+    const sma10 = chartMean(close10); const sma20 = chartMean(close20);
+    const support = Math.max(...recent10.map(c => c.low).filter(v => v < latest.close), low20);
+    const resistance = Math.min(...recent10.map(c => c.high).filter(v => v > latest.close), high20);
+    let breakoutState = 'range';
+    if (latest.close > high20 * 1.002) breakoutState = 'breakout';
+    else if (latest.close < low20 * 0.998) breakoutState = 'breakdown';
+    else if (latest.close > sma10 && sma10 > sma20) breakoutState = 'trend-up';
+    else if (latest.close < sma10 && sma10 < sma20) breakoutState = 'trend-down';
+    const stopLevel = (breakoutState === 'breakout' || breakoutState === 'trend-up') ? support
+      : (breakoutState === 'breakdown' || breakoutState === 'trend-down') ? resistance : latest.close * 0.97;
+    return { symbol, support: chartRound(support), resistance: chartRound(resistance), stopLevel: chartRound(stopLevel),
+      sma10: chartRound(sma10), sma20: chartRound(sma20), breakoutState, lastClose: chartRound(latest.close),
+      sparkline: close20.map(v => chartRound(v)!).filter(v => typeof v === 'number') };
+  }
+
+  async function fetchIntradayStructure(symbol: string): Promise<any> {
+    const resp = await fetch(`${YF_CHART}/${encodeURIComponent(symbol)}?range=5d&interval=15m&includePrePost=false&events=div,splits`, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!resp.ok) return null;
+    const data: any = await resp.json().catch(() => null);
+    if (!data) return null;
+    const result = data?.chart?.result?.[0];
+    const quote = result?.indicators?.quote?.[0];
+    const timestamps: number[] = result?.timestamp || [];
+    const highs: number[] = quote?.high || [];
+    const lows: number[] = quote?.low || [];
+    const closes: number[] = quote?.close || [];
+    const volumes: number[] = quote?.volume || [];
+    const candles: any[] = [];
+    const INDIA_TZ = 'Asia/Kolkata';
+    const dayKey = (ts: number) => new Intl.DateTimeFormat('en-CA', { timeZone: INDIA_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts * 1000));
+    for (let i = 0; i < timestamps.length; i++) {
+      const h = highs[i]; const l = lows[i]; const c = closes[i]; const v = volumes[i];
+      if ([h, l, c].every(x => typeof x === 'number' && Number.isFinite(x))) candles.push({ timestamp: timestamps[i], high: h, low: l, close: c, volume: typeof v === 'number' && Number.isFinite(v) ? v : 0 });
+    }
+    if (candles.length < 12) return null;
+    const groups = new Map<string, typeof candles>();
+    for (const c of candles) { const k = dayKey(c.timestamp); groups.set(k, [...(groups.get(k) || []), c]); }
+    const days = [...groups.keys()].sort();
+    const session = groups.get(days[days.length - 1]) || [];
+    const prior = days[days.length - 2] ? groups.get(days[days.length - 2]) || [] : [];
+    if (session.length < 4) return null;
+    const orRange = session.slice(0, Math.min(2, session.length));
+    const orHigh = Math.max(...orRange.map(c => c.high));
+    const orLow = Math.min(...orRange.map(c => c.low));
+    const latest = session[session.length - 1];
+    let totalPV = 0; let totalVol = 0;
+    for (const c of session) { const t = (c.high + c.low + c.close) / 3; totalPV += t * Math.max(c.volume, 1); totalVol += Math.max(c.volume, 1); }
+    const vwap = totalVol > 0 ? totalPV / totalVol : latest.close;
+    const priorHigh = prior.length > 0 ? Math.max(...prior.map(c => c.high)) : null;
+    const priorLow = prior.length > 0 ? Math.min(...prior.map(c => c.low)) : null;
+    let intradayState = 'inside-range';
+    if (latest.close > orHigh * 1.001) intradayState = 'orb-up';
+    else if (latest.close < orLow * 0.999) intradayState = 'orb-down';
+    else if (typeof priorHigh === 'number' && latest.close > priorHigh * 1.001) intradayState = 'prior-high-reclaim';
+    else if (typeof priorLow === 'number' && latest.close < priorLow * 0.999) intradayState = 'prior-low-loss';
+    else if (latest.close > vwap * 1.001) intradayState = 'above-vwap';
+    else intradayState = 'below-vwap';
+    const r = (v: number | null) => v !== null && Number.isFinite(v) ? Number(v.toFixed(2)) : null;
+    return { symbol, lastPrice: r(latest.close), vwap: r(vwap), openingRangeHigh: r(orHigh), openingRangeLow: r(orLow),
+      priorDayHigh: r(priorHigh), priorDayLow: r(priorLow), aboveVwap: latest.close > vwap * 1.001,
+      openingRangeBreakout: latest.close > orHigh * 1.001, openingRangeBreakdown: latest.close < orLow * 0.999,
+      reclaimedPriorHigh: typeof priorHigh === 'number' && latest.close > priorHigh * 1.001,
+      lostPriorLow: typeof priorLow === 'number' && latest.close < priorLow * 0.999, intradayState };
+  }
+
+  return {
+    name: 'india-chart-structures',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const isChart = req.url?.startsWith('/api/india-chart-structures');
+        const isIntraday = req.url?.startsWith('/api/india-intraday-structures');
+        if (!isChart && !isIntraday) return next();
+
+        const url = new URL(req.url!, 'http://localhost');
+        const raw = (url.searchParams.get('symbols') || '').trim();
+        const symbols = raw.split(',').map((s: string) => s.trim()).filter(Boolean).slice(0, isIntraday ? 12 : 20);
+
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'public, max-age=120');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+
+        try {
+          const items = await Promise.all(symbols.map(s => isIntraday ? fetchIntradayStructure(s) : fetchChartStructure(s)));
+          res.end(JSON.stringify({ generatedAt: new Date().toISOString(), items: items.filter(Boolean) }));
+        } catch (err: any) {
+          console.error('[india-chart-structures] error:', err.message);
+          res.statusCode = 502;
+          res.end(JSON.stringify({ error: 'Failed to fetch chart structures' }));
+        }
+      });
+    },
+  };
+}
+
+function indiaOhlcvPlugin(): Plugin {
+  const VALID_INTERVALS: Record<string, string> = { '1mo': '1d', '3mo': '1d', '6mo': '1d', '1y': '1wk', '2y': '1wk' };
+  const VALID_RANGES: Record<string, string>    = { '1mo': '30d', '3mo': '90d', '6mo': '180d', '1y': '1y', '2y': '2y' };
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+
+  return {
+    name: 'india-ohlcv',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/india-ohlcv')) return next();
+
+        const url = new URL(req.url, 'http://localhost');
+        const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+        const range  = url.searchParams.get('range') || '1mo';
+
+        if (!symbol || !VALID_INTERVALS[range]) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'invalid params' }));
+          return;
+        }
+
+        const interval   = VALID_INTERVALS[range];
+        const rangeParam = VALID_RANGES[range];
+        const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&range=${rangeParam}&includePrePost=false`;
+
+        try {
+          const resp = await fetch(yfUrl, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+          if (!resp.ok) throw new Error(`Yahoo HTTP ${resp.status}`);
+          const data: any = await resp.json();
+          const result = data?.chart?.result?.[0];
+          const quote  = result?.indicators?.quote?.[0];
+          const timestamps: number[] = result?.timestamp ?? [];
+          const candles: any[] = [];
+          for (let i = 0; i < timestamps.length; i++) {
+            const o = quote?.open?.[i], h = quote?.high?.[i], l = quote?.low?.[i], c = quote?.close?.[i], v = quote?.volume?.[i];
+            if (o != null && h != null && l != null && c != null && Number.isFinite(c)) {
+              candles.push({ timestamp: timestamps[i] * 1000, open: o, high: h, low: l, close: c, volume: v ?? 0 });
+            }
+          }
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(JSON.stringify({ symbol, range, candles }));
+        } catch (err: any) {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ symbol, range, candles: [], error: String(err.message) }));
+        }
+      });
+    },
+  };
+}
+
+function indiaMarketPlugin(): Plugin {
+  const DEFAULT_SYMBOLS = '^NSEI,^NSEBANK,^BSESN,^INDIAVIX,USDINR=X,BZ=F,GC=F,NQ=F';
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+
+  // Cached crumb + cookie string (valid for ~25 min)
+  let cachedCrumb: string | null = null;
+  let cachedCookies: string | null = null;
+  let crumbExpiry = 0;
+
+  async function refreshCrumb(): Promise<void> {
+    // Visit Yahoo Finance to get session cookies (uses Node https to bypass fetch header size limit)
+    const consentResp = await httpsGet('https://finance.yahoo.com/quote/%5ENSEI/', { 'User-Agent': UA, Accept: 'text/html' });
+    const rawCookies = Array.isArray(consentResp.headers['set-cookie'])
+      ? (consentResp.headers['set-cookie'] as string[])
+      : consentResp.headers['set-cookie'] ? [consentResp.headers['set-cookie'] as string] : [];
+    cachedCookies = rawCookies.map((c: string) => c.split(';')[0]).join('; ');
+
+    const crumbResp = await httpsGet('https://query1.finance.yahoo.com/v1/test/getcrumb', { 'User-Agent': UA, Cookie: cachedCookies });
+    if (crumbResp.status !== 200) throw new Error(`Crumb HTTP ${crumbResp.status}`);
+    cachedCrumb = crumbResp.body.trim();
+    crumbExpiry = Date.now() + 25 * 60 * 1000;
+  }
+
+  async function fetchQuotes(symbols: string[]): Promise<any[]> {
+    if (!cachedCrumb || Date.now() > crumbExpiry) await refreshCrumb();
+    const quoteUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.join(','))}&crumb=${encodeURIComponent(cachedCrumb!)}`;
+    let resp = await httpsGet(quoteUrl, { 'User-Agent': UA, Accept: 'application/json', Cookie: cachedCookies! });
+    if (resp.status === 401) {
+      await refreshCrumb();
+      const retryUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.join(','))}&crumb=${encodeURIComponent(cachedCrumb!)}`;
+      resp = await httpsGet(retryUrl, { 'User-Agent': UA, Accept: 'application/json', Cookie: cachedCookies! });
+    }
+    if (resp.status !== 200) throw new Error(`Yahoo Finance HTTP ${resp.status}`);
+    const data = JSON.parse(resp.body);
+    return Array.isArray(data?.quoteResponse?.result) ? data.quoteResponse.result : [];
+  }
+
+  return {
+    name: 'india-market',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/india-market-snapshot')) return next();
+
+        const url = new URL(req.url, 'http://localhost');
+        const raw = (url.searchParams.get('symbols') || DEFAULT_SYMBOLS).trim();
+        const symbols = raw.split(',').map((s: string) => s.trim()).filter(Boolean).slice(0, 30);
+
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+
+        try {
+          const quotes = await fetchQuotes(symbols);
+          res.end(JSON.stringify({ asOf: new Date().toISOString(), source: 'Yahoo Finance', quotes: quotes.map(mapQuote) }));
+        } catch (err: any) {
+          console.error('[india-market] error:', err.message);
+          res.statusCode = 502;
+          res.end(JSON.stringify({ error: 'Failed to fetch India market data' }));
+        }
+      });
+    },
+  };
+}
+
+function mapQuote(q: any) {
+  return {
+    symbol: q.symbol,
+    name: q.longName || q.shortName || q.symbol,
+    display: q.symbol,
+    price: typeof q.regularMarketPrice === 'number' ? q.regularMarketPrice : null,
+    change: typeof q.regularMarketChangePercent === 'number' ? q.regularMarketChangePercent : null,
+    currency: q.currency || 'INR',
+    marketState: q.marketState || '',
+  };
+}
+
 function gpsjamDevPlugin(): Plugin {
   return {
     name: 'gpsjam-dev',
@@ -600,6 +882,226 @@ function gpsjamDevPlugin(): Plugin {
   };
 }
 
+function indiaBseSentimentPlugin(): Plugin {
+  const BSE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+  const LM_POSITIVE = new Set(['profit','growth','record','strong','robust','beat','exceed','upgrade','outperform','dividend','acquisition','win','award','contract','order','launch','expansion','achieve','milestone','positive','surpass','increase','rise','gains','boost','confident','optimistic','bullish','recovery','improve','buy','upside']);
+  const LM_NEGATIVE = new Set(['loss','decline','lawsuit','penalty','downgrade','miss','weak','fall','risk','default','adverse','negative','investigation','probe','concern','fraud','correction','sell','downside','fail','write-off','impairment','restructuring','shutdown','bankrupt','liabilities','warning']);
+
+  function scoreText(text: string): number {
+    const words = text.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+    let pos = 0; let neg = 0;
+    for (const w of words) {
+      if (LM_POSITIVE.has(w)) pos++;
+      else if (LM_NEGATIVE.has(w)) neg++;
+    }
+    const total = pos + neg;
+    return total === 0 ? 0 : Math.round(((pos - neg) / total) * 100) / 100;
+  }
+
+  return {
+    name: 'india-bse-sentiment',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/india-bse-sentiment')) return next();
+
+        const url = new URL(req.url, 'http://localhost');
+        const symbol = (url.searchParams.get('symbol') || '').trim().toUpperCase().replace(/\.NS$/, '').replace(/\.BO$/, '');
+
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'public, max-age=900');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+
+        if (!symbol) {
+          res.statusCode = 400;
+          res.end(JSON.stringify({ error: 'Missing symbol param' }));
+          return;
+        }
+
+        try {
+          const bseUrl = `https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w?scripcd=${encodeURIComponent(symbol)}&Category=AGM/EGM&subcategory=Results`;
+          const resp = await fetch(bseUrl, {
+            headers: { 'User-Agent': BSE_UA, 'Referer': 'https://www.bseindia.com/', 'Accept': 'application/json' },
+            signal: AbortSignal.timeout(8000),
+          });
+
+          if (!resp.ok) throw new Error(`BSE HTTP ${resp.status}`);
+          const data: any = await resp.json().catch(() => null);
+          const announcements: any[] = Array.isArray(data?.Table) ? data.Table : Array.isArray(data) ? data : [];
+
+          const recentAnnouncements = announcements.slice(0, 10);
+          const headlines = recentAnnouncements.map((a: any) => a.HEADLINE || a.headline || a.SubCategory || '').filter(Boolean);
+          const allText = headlines.join(' ');
+          const sentimentScore = scoreText(allText);
+
+          res.end(JSON.stringify({
+            symbol,
+            sentimentScore,
+            announcementCount: recentAnnouncements.length,
+            lastHeadline: headlines[0] || '',
+            source: 'bse',
+          }));
+        } catch (err: any) {
+          res.end(JSON.stringify({ symbol, sentimentScore: 0, announcementCount: 0, lastHeadline: '', source: 'bse', error: err.message }));
+        }
+      });
+    },
+  };
+}
+
+function indiaFoChainPlugin(): Plugin {
+  const NSE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+
+  function computeMaxPain(chain: Array<{ strike: number; ceOI: number; peOI: number }>): number {
+    if (!chain.length) return 0;
+    let minPain = Infinity; let maxPainStrike = chain[0].strike;
+    for (const row of chain) {
+      const s = row.strike;
+      let totalPain = 0;
+      for (const other of chain) {
+        totalPain += (other.ceOI || 0) * Math.max(0, other.strike - s);
+        totalPain += (other.peOI || 0) * Math.max(0, s - other.strike);
+      }
+      if (totalPain < minPain) { minPain = totalPain; maxPainStrike = s; }
+    }
+    return maxPainStrike;
+  }
+
+  return {
+    name: 'india-fo-chain',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/india-fo-chain')) return next();
+
+        const url = new URL(req.url, 'http://localhost');
+        const index = (url.searchParams.get('index') || 'NIFTY').toUpperCase();
+
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'public, max-age=120');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+
+        try {
+          const nseUrl = `https://www.nseindia.com/api/option-chain-indices?symbol=${encodeURIComponent(index)}`;
+          const resp = await fetch(nseUrl, {
+            headers: { 'User-Agent': NSE_UA, 'Referer': 'https://www.nseindia.com/', 'Accept': 'application/json' },
+            signal: AbortSignal.timeout(8000),
+          });
+
+          if (!resp.ok) throw new Error(`NSE HTTP ${resp.status}`);
+          const data: any = await resp.json().catch(() => null);
+          if (!data?.records) throw new Error('Unexpected NSE response shape');
+
+          const records = data.records;
+          const spot: number = records.underlyingValue || 0;
+          const nearestExpiry: string = records.expiryDates?.[0] || '';
+          const filtered = (records.data || []).filter((d: any) => d.expiryDate === nearestExpiry);
+
+          const atmStrike = filtered.reduce((prev: any, curr: any) =>
+            Math.abs((curr.strikePrice || 0) - spot) < Math.abs((prev.strikePrice || 0) - spot) ? curr : prev,
+            filtered[0] || { strikePrice: 0 }
+          )?.strikePrice || Math.round(spot / 50) * 50;
+
+          const strikes = [...new Set<number>(filtered.map((d: any) => d.strikePrice as number))].sort((a, b) => a - b);
+          const atmIdx = strikes.findIndex((s: number) => s >= atmStrike);
+          const selectedStrikes = new Set(strikes.slice(Math.max(0, atmIdx - 5), Math.min(strikes.length, atmIdx + 6)));
+
+          const chain: Array<{ strike: number; ceOI: number; ceChangeOI: number; ceLTP: number; peOI: number; peChangeOI: number; peLTP: number }> = filtered
+            .filter((d: any) => selectedStrikes.has(d.strikePrice))
+            .map((d: any) => ({
+              strike: d.strikePrice,
+              ceOI: d.CE?.openInterest || 0,
+              ceChangeOI: d.CE?.changeinOpenInterest || 0,
+              ceLTP: d.CE?.lastPrice || 0,
+              peOI: d.PE?.openInterest || 0,
+              peChangeOI: d.PE?.changeinOpenInterest || 0,
+              peLTP: d.PE?.lastPrice || 0,
+            }))
+            .sort((a: any, b: any) => a.strike - b.strike);
+
+          const totalCeOI = chain.reduce((s, r) => s + r.ceOI, 0);
+          const totalPeOI = chain.reduce((s, r) => s + r.peOI, 0);
+          const pcr = totalCeOI > 0 ? Math.round((totalPeOI / totalCeOI) * 100) / 100 : 0;
+
+          res.end(JSON.stringify({ index, spot, atmStrike, pcr, maxPain: computeMaxPain(chain), expiry: nearestExpiry, chain }));
+        } catch (err: any) {
+          res.end(JSON.stringify({ index, spot: 0, atmStrike: 0, pcr: 0, maxPain: 0, expiry: '', chain: [], error: err.message }));
+        }
+      });
+    },
+  };
+}
+
+function indiaIpoPlugin(): Plugin {
+  const BSE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36';
+
+  function parseItem(item: any) {
+    return {
+      name: item.CompanyName || item.issuerName || '',
+      priceBand: item.PriceBand || item.issuePriceBand || '',
+      gmp: null as number | null,
+      subscriptionX: null as number | null,
+      openDate: item.OpenDate || item.openDate || '',
+      closeDate: item.CloseDate || item.closeDate || '',
+      lotSize: item.MinBidQuantity || item.lotSize || null,
+      issueSize: item.IssueSize || item.issueSize || '',
+      category: item.SegmentName || 'Main Board',
+      listPrice: item.ListingPrice ? parseFloat(item.ListingPrice) : null as number | null,
+      listGain: null as number | null,
+    };
+  }
+
+  return {
+    name: 'india-ipo',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/india-ipo')) return next();
+
+        const lastUpdated = new Date().toISOString();
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+
+        try {
+          const bseUrl = 'https://api.bseindia.com/BseIndiaAPI/api/IPOCorpAction/w?type=forthcoming';
+          const resp = await fetch(bseUrl, {
+            headers: { 'User-Agent': BSE_UA, 'Referer': 'https://www.bseindia.com/', 'Accept': 'application/json' },
+            signal: AbortSignal.timeout(8000),
+          });
+
+          if (!resp.ok) throw new Error(`BSE HTTP ${resp.status}`);
+          const data: any = await resp.json().catch(() => null);
+          const items: any[] = Array.isArray(data?.Table) ? data.Table : Array.isArray(data) ? data : [];
+
+          const today = new Date();
+          const open: any[] = []; const upcoming: any[] = []; const recentlyListed: any[] = [];
+
+          for (const item of items) {
+            const parsed = parseItem(item);
+            const openDate = parsed.openDate ? new Date(parsed.openDate) : null;
+            const closeDate = parsed.closeDate ? new Date(parsed.closeDate) : null;
+            const listDate = item.ListingDate ? new Date(item.ListingDate) : null;
+
+            if (listDate && listDate <= today) {
+              if (parsed.listPrice && item.IssuePrice) {
+                const ip = parseFloat(item.IssuePrice);
+                parsed.listGain = ip > 0 ? Math.round(((parsed.listPrice - ip) / ip) * 10000) / 100 : null;
+              }
+              recentlyListed.push(parsed);
+            } else if (openDate && openDate <= today && closeDate && closeDate >= today) {
+              open.push(parsed);
+            } else {
+              upcoming.push(parsed);
+            }
+          }
+
+          res.end(JSON.stringify({ open: open.slice(0, 5), upcoming: upcoming.slice(0, 8), recentlyListed: recentlyListed.slice(0, 8), lastUpdated }));
+        } catch (err: any) {
+          res.end(JSON.stringify({ open: [], upcoming: [], recentlyListed: [], lastUpdated, error: err.message }));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -607,6 +1109,12 @@ export default defineConfig({
   plugins: [
     htmlVariantPlugin(),
     polymarketPlugin(),
+    indiaOhlcvPlugin(),
+    indiaMarketPlugin(),
+    indiaChartStructuresPlugin(),
+    indiaBseSentimentPlugin(),
+    indiaFoChainPlugin(),
+    indiaIpoPlugin(),
     rssProxyPlugin(),
     youtubeLivePlugin(),
     gpsjamDevPlugin(),
