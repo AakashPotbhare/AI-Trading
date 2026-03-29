@@ -61,8 +61,8 @@
 
 /* ── F: Main + Page system ────────────────────────── */
 .itc-main { flex:1; overflow-y:auto; background:var(--bg) }
-.itc-pg { display:none; flex-direction:column }
-.itc-pg.is-active { display:flex }
+.itc-pg { display:none; flex-direction:column; opacity:0; transition:opacity 0.1s }
+.itc-pg.is-active { display:flex; opacity:1 }
 .itc-page-bar { padding:16px 22px 0; display:flex; align-items:baseline; justify-content:space-between; flex-shrink:0 }
 .itc-page-title { font-size:14px; font-weight:600 }
 .itc-page-meta { font-size:11px; color:var(--t3); font-family:var(--font-mono) }
