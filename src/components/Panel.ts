@@ -198,6 +198,8 @@ export class Panel {
   private readonly contentDebounceMs = 150;
   private pendingContentHtml: string | null = null;
   private contentDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private interactionReleaseTimer: ReturnType<typeof setTimeout> | null = null;
+  private interactionDepth = 0;
   private retryCallback: (() => void) | null = null;
   private retryCountdownTimer: ReturnType<typeof setInterval> | null = null;
   private retryAttempt = 0;
@@ -279,6 +281,31 @@ export class Panel {
 
     this.element.appendChild(this.header);
     this.element.appendChild(this.content);
+
+    const markInteracting = () => {
+      this.interactionDepth += 1;
+      if (this.interactionReleaseTimer) {
+        clearTimeout(this.interactionReleaseTimer);
+        this.interactionReleaseTimer = null;
+      }
+    };
+
+    const clearInteracting = () => {
+      this.interactionDepth = Math.max(0, this.interactionDepth - 1);
+      if (this.interactionDepth > 0) return;
+      if (this.interactionReleaseTimer) clearTimeout(this.interactionReleaseTimer);
+      this.interactionReleaseTimer = setTimeout(() => {
+        this.interactionReleaseTimer = null;
+        if (this.interactionDepth === 0 && this.pendingContentHtml !== null) {
+          this.setContentImmediate(this.pendingContentHtml);
+        }
+      }, 900);
+    };
+
+    this.element.addEventListener('mouseenter', markInteracting);
+    this.element.addEventListener('mouseleave', clearInteracting);
+    this.element.addEventListener('focusin', markInteracting);
+    this.element.addEventListener('focusout', clearInteracting);
 
     this.content.addEventListener('click', (e) => {
       const target = (e.target as HTMLElement).closest('[data-panel-retry]');
@@ -887,6 +914,9 @@ export class Panel {
     }
 
     this.pendingContentHtml = html;
+    if (this.interactionDepth > 0) {
+      return;
+    }
     if (this.contentDebounceTimer) {
       clearTimeout(this.contentDebounceTimer);
     }
@@ -902,6 +932,10 @@ export class Panel {
     if (this.contentDebounceTimer) {
       clearTimeout(this.contentDebounceTimer);
       this.contentDebounceTimer = null;
+    }
+    if (this.interactionReleaseTimer) {
+      clearTimeout(this.interactionReleaseTimer);
+      this.interactionReleaseTimer = null;
     }
 
     this.pendingContentHtml = null;

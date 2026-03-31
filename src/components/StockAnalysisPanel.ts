@@ -1,7 +1,9 @@
 import { Panel } from './Panel';
 import type { StockAnalysisResult } from '@/services/stock-analysis';
+import { formatIndiaDateTime, formatIndiaMoney } from '@/config/india-trading';
 import { escapeHtml, sanitizeUrl } from '@/utils/sanitize';
 import type { StockAnalysisHistory } from '@/services/stock-analysis-history';
+import type { SymbolDecision } from '@/services/symbol-decision-engine';
 
 function formatChange(change: number): string {
   const rounded = Number.isFinite(change) ? change.toFixed(2) : '0.00';
@@ -27,10 +29,15 @@ function list(items: string[], tone: string): string {
 
 export class StockAnalysisPanel extends Panel {
   constructor() {
-    super({ id: 'stock-analysis', title: 'Premium Stock Analysis' });
+    super({ id: 'stock-analysis', title: 'Watchlist Analysis' });
   }
 
-  public renderAnalyses(items: StockAnalysisResult[], historyBySymbol: StockAnalysisHistory = {}, source: 'live' | 'cached' = 'live'): void {
+  public renderAnalyses(
+    items: StockAnalysisResult[],
+    historyBySymbol: StockAnalysisHistory = {},
+    source: 'live' | 'cached' = 'live',
+    decisions: Map<string, SymbolDecision> = new Map(),
+  ): void {
     if (items.length === 0) {
       this.setDataBadge('unavailable');
       this.showRetrying('No premium stock analyses available yet.');
@@ -42,16 +49,16 @@ export class StockAnalysisPanel extends Panel {
     const html = `
       <div style="display:flex;flex-direction:column;gap:12px">
         <div style="font-size:12px;color:var(--text-dim);line-height:1.5">
-          Analyst-grade equity reports powered by the shared market watchlist. The panel tracks the first ${items.length} eligible tickers.
+          India-first equity reports powered by the trading watchlist. The panel tracks the first ${items.length} eligible symbols and turns news, chart structure, and intraday context into trade-ready plans.
         </div>
-        ${items.map((item) => this.renderCard(item, historyBySymbol[item.symbol] || [])).join('')}
+        ${items.map((item) => this.renderCard(item, historyBySymbol[item.symbol] || [], decisions.get(item.symbol) || null)).join('')}
       </div>
     `;
 
     this.setContent(html);
   }
 
-  private renderCard(item: StockAnalysisResult, history: StockAnalysisResult[]): string {
+  private renderCard(item: StockAnalysisResult, history: StockAnalysisResult[], decision: SymbolDecision | null): string {
     const tone = stockSignalTone(item.signal);
     const priorRuns = history.filter((entry) => entry.generatedAt !== item.generatedAt).slice(0, 3);
     const previous = priorRuns[0];
@@ -86,6 +93,20 @@ export class StockAnalysisPanel extends Panel {
           <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">RSI 12</div><div style="margin-top:4px">${escapeHtml(item.rsi12.toFixed(1))}</div></div>
           <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Volume</div><div style="margin-top:4px">${escapeHtml(item.volumeStatus)}</div></div>
         </div>
+        ${decision ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;font-size:11px">
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Setup</div><div style="margin-top:4px">${escapeHtml(decision.setupLabel)}</div></div>
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Timeframe</div><div style="margin-top:4px">${escapeHtml(decision.timeframe)}</div></div>
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Confidence</div><div style="margin-top:4px">${escapeHtml(String(decision.confidence))}%</div></div>
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Decision Score</div><div style="margin-top:4px">${escapeHtml(decision.score.toFixed(2))}</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;font-size:11px">
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Entry Zone</div><div style="margin-top:4px">${escapeHtml(this.formatRange(decision.entryLow, decision.entryHigh))}</div></div>
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Stop</div><div style="margin-top:4px">${escapeHtml(this.formatPricePoint(decision.stopLevel))}</div></div>
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Target 1</div><div style="margin-top:4px">${escapeHtml(this.formatPricePoint(decision.targetOne))}</div></div>
+            <div style="border:1px solid var(--border);padding:8px"><div style="color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em">Target 2</div><div style="margin-top:4px">${escapeHtml(this.formatPricePoint(decision.targetTwo))}</div></div>
+          </div>
+        ` : ''}
         <div style="font-size:12px;line-height:1.55;color:var(--text)"><strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)">Action</strong><div style="margin-top:4px">${escapeHtml(item.action)}</div></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
           <div>
@@ -99,8 +120,18 @@ export class StockAnalysisPanel extends Panel {
         </div>
         <div style="font-size:12px;line-height:1.55;color:var(--text-dim)">
           <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)">Why Now</strong>
-          <div style="margin-top:4px">${escapeHtml(item.whyNow)}</div>
+          <div style="margin-top:4px">${escapeHtml(decision?.whyNow || item.whyNow)}</div>
         </div>
+        ${decision ? `
+          <div style="font-size:12px;line-height:1.55;color:var(--text-dim)">
+            <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)">Invalidation</strong>
+            <div style="margin-top:4px">${escapeHtml(decision.invalidation)}</div>
+          </div>
+          <div style="font-size:12px;line-height:1.55;color:var(--text-dim)">
+            <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)">Why Not</strong>
+            <div style="margin-top:4px">${escapeHtml(decision.whyNot)}</div>
+          </div>
+        ` : ''}
         ${previous ? `
           <div style="font-size:12px;line-height:1.55;color:var(--text-dim)">
             <strong style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim)">Signal Drift</strong>
@@ -116,7 +147,7 @@ export class StockAnalysisPanel extends Panel {
             ${priorRuns.map((entry) => `
               <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--border);background:rgba(255,255,255,0.02);font-size:11px">
                 <span>${escapeHtml(entry.signal)} · score ${escapeHtml(String(entry.signalScore))}</span>
-                <span style="color:var(--text-dim)">${escapeHtml(new Date(entry.generatedAt).toLocaleString())}</span>
+                <span style="color:var(--text-dim)">${escapeHtml(formatIndiaDateTime(entry.generatedAt))}</span>
               </div>
             `).join('')}
           </div>
@@ -124,5 +155,19 @@ export class StockAnalysisPanel extends Panel {
         ${headlines ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${headlines}</div>` : ''}
       </section>
     `;
+  }
+
+  private formatPricePoint(value: number | null): string {
+    return typeof value === 'number' && Number.isFinite(value) ? formatIndiaMoney(value, 2, 2) : 'N/A';
+  }
+
+  private formatRange(low: number | null, high: number | null): string {
+    if (typeof low === 'number' && typeof high === 'number') {
+      if (Math.abs(low - high) < 0.01) return formatIndiaMoney(low, 2, 2);
+      return `${formatIndiaMoney(low, 2, 2)} - ${formatIndiaMoney(high, 2, 2)}`;
+    }
+    if (typeof low === 'number') return `Above ${formatIndiaMoney(low, 2, 2)}`;
+    if (typeof high === 'number') return `Up to ${formatIndiaMoney(high, 2, 2)}`;
+    return 'Wait for confirmation';
   }
 }

@@ -64,12 +64,6 @@ import {
 import { getMarketWatchlistEntries } from '@/services/market-watchlist';
 import { fetchStockAnalysesForTargets, getStockAnalysisTargets } from '@/services/stock-analysis';
 import {
-  fetchStockBacktestsForTargets,
-  fetchStoredStockBacktests,
-  getMissingOrStaleStoredStockBacktests,
-  hasFreshStoredStockBacktests,
-} from '@/services/stock-backtest';
-import {
   fetchStockAnalysisHistory,
   getMissingOrStaleStockAnalysisSymbols,
   hasFreshStockAnalysisHistory,
@@ -104,14 +98,37 @@ import { getAiFlowSettings } from '@/services/ai-flow-settings';
 import { t, getCurrentLanguage } from '@/services/i18n';
 import { getHydratedData } from '@/services/bootstrap';
 import { ingestHeadlines } from '@/services/trending-keywords';
+import { fetchIndiaMarketPulse, type IndiaMarketPulseQuote } from '@/services/india-market-pulse';
+import { buildIndiaMarketCalendarSnapshot, type IndiaMarketCalendarSnapshot } from '@/services/india-market-calendar';
+import { fetchChartStructures, type ChartStructure } from '@/services/chart-structures';
+import { buildMarketRegimeSnapshot, type MarketRegimeSnapshot } from '@/services/market-regime';
+import { fetchIntradayStructures, type IntradayStructure } from '@/services/intraday-structures';
+import { buildWatchlistFocusSnapshot } from '@/services/watchlist-focus';
+import { buildTradeAlertSnapshot, dispatchTradeAlertToasts } from '@/services/trade-alerts';
+import { buildSectorRotationSnapshot } from '@/services/sector-rotation';
+import { buildTradeJournalSnapshot, TRADE_JOURNAL_EVENT } from '@/services/trade-journal';
+import { buildSessionRecapSnapshot } from '@/services/session-recap';
+import { buildOpportunityPrioritySnapshot } from '@/services/opportunity-priority';
+import { buildFinanceMorningCockpitSnapshot } from '@/services/finance-morning-cockpit';
+import { buildRiskControlsSnapshot, RISK_CONTROLS_EVENT } from '@/services/risk-controls';
+import {
+  buildTradingPreferencesSnapshot,
+  getTradingPreferences,
+  TRADING_PREFERENCES_EVENT,
+  type TradingPreferences,
+} from '@/services/trading-preferences';
+import { setDecisionContextSnapshot } from '@/services/decision-context';
 import type { ListFeedDigestResponse } from '@/generated/client/worldmonitor/news/v1/service_client';
 import type { GetSectorSummaryResponse, ListMarketQuotesResponse } from '@/generated/client/worldmonitor/market/v1/service_client';
-import { mountCommunityWidget } from '@/components/CommunityWidget';
+// import { mountCommunityWidget } from '@/components/CommunityWidget';  // disabled — conflicts with india trading copilot bottom nav
 import { ResearchServiceClient } from '@/generated/client/worldmonitor/research/v1/service_client';
+import { buildTradeIdeaSnapshot } from '@/services/trade-ideas';
+import { buildPortfolioGuidance, getPortfolioHoldings, PORTFOLIO_EVENT } from '@/services/portfolio-advisor';
+import { buildIntradayOpportunitySnapshot } from '@/services/intraday-opportunities';
+import { buildSymbolDecisionMap } from '@/services/symbol-decision-engine';
 import {
   MarketPanel,
   StockAnalysisPanel,
-  StockBacktestPanel,
   HeatmapPanel,
   CommoditiesPanel,
   CryptoPanel,
@@ -125,7 +142,29 @@ import {
   UcdpEventsPanel,
   TradePolicyPanel,
   SupplyChainPanel,
+  IndiaMarketPulsePanel,
+  IndiaMarketCalendarPanel,
+  IndiaTradingCopilotApp,
+  MarketRegimePanel,
+  WatchlistFocusPanel,
+  TradeAlertsPanel,
+  SectorRotationPanel,
+  TradeJournalPanel,
+  SessionRecapPanel,
+  FinanceMorningCockpitPanel,
+  OpportunityPriorityPanel,
+  TradingPreferencesPanel,
+  RiskControlsPanel,
+  IntradayOpportunitiesPanel,
+  PortfolioGuidancePanel,
+  MyPortfolioPanel,
+  TradeIdeasPanel,
+  NewsImpactPanel,
+  ChartAnalysisPanel,
 } from '@/components';
+import { scoreNewsImpact, filterAndRankArticles } from '@/services/news-impact';
+import { detectCandlePatterns, type Candle } from '@/services/candle-patterns';
+import { computeMLSignal } from '@/services/ml-signal';
 import { SatelliteFiresPanel } from '@/components/SatelliteFiresPanel';
 import { classifyNewsItem } from '@/services/positive-classifier';
 import { fetchGivingSummary } from '@/services/giving';
@@ -141,12 +180,6 @@ import { fetchPositiveGeoEvents, geocodePositiveNewsItems, type PositiveGeoEvent
 import type { HappyContentCategory } from '@/services/positive-classifier';
 import { fetchKindnessData } from '@/services/kindness-data';
 import { getPersistentCache, setPersistentCache } from '@/services/persistent-cache';
-import {
-  buildDailyMarketBrief,
-  cacheDailyMarketBrief,
-  getCachedDailyMarketBrief,
-  shouldRefreshDailyBrief,
-} from '@/services/daily-market-brief';
 import { fetchCachedRiskScores } from '@/services/cached-risk-scores';
 import type { ThreatLevel as ClientThreatLevel } from '@/types';
 import type { NewsItem as ProtoNewsItem, ThreatLevel as ProtoThreatLevel } from '@/generated/client/worldmonitor/news/v1/service_client';
@@ -209,8 +242,28 @@ export class DataLoaderManager implements AppModule {
   }
 
   private boundMarketWatchlistHandler: (() => void) | null = null;
+  private boundTradeJournalHandler: (() => void) | null = null;
+  private boundTradingPreferencesHandler: (() => void) | null = null;
+  private boundRiskControlsHandler: (() => void) | null = null;
   private satellitePropagationCleanup: (() => void) | null = null;
   private cachedSatRecs: SatRecEntry[] | null = null;
+  private latestIndiaPulse: IndiaMarketPulseQuote[] = [];
+  private latestChartStructures: Map<string, ChartStructure> = new Map();
+  private latestIntradayStructures: Map<string, IntradayStructure> = new Map();
+  private latestTradeIdeas: ReturnType<typeof buildTradeIdeaSnapshot> | null = null;
+  private latestIndiaCalendarSnapshot: IndiaMarketCalendarSnapshot | null = null;
+  private latestMarketRegime: MarketRegimeSnapshot | null = null;
+  private latestTradeAlertsSnapshot: ReturnType<typeof buildTradeAlertSnapshot> | null = null;
+  private latestOpportunityPrioritySnapshot: ReturnType<typeof buildOpportunityPrioritySnapshot> | null = null;
+  private latestSectorRotationSnapshot: ReturnType<typeof buildSectorRotationSnapshot> | null = null;
+  private latestTradeJournalSnapshot: ReturnType<typeof buildTradeJournalSnapshot> | null = null;
+  private latestIntradaySnapshot: ReturnType<typeof buildIntradayOpportunitySnapshot> | null = null;
+  private latestWatchlistFocusSnapshot: ReturnType<typeof buildWatchlistFocusSnapshot> | null = null;
+  private latestPortfolioGuidance: ReturnType<typeof buildPortfolioGuidance> = [];
+  private latestFinanceMorningCockpitSnapshot: ReturnType<typeof buildFinanceMorningCockpitSnapshot> | null = null;
+  private latestRiskControlsSnapshot: ReturnType<typeof buildRiskControlsSnapshot> | null = null;
+  private latestTradingPreferencesSnapshot: ReturnType<typeof buildTradingPreferencesSnapshot> | null = null;
+  private latestTradingPreferences: TradingPreferences = getTradingPreferences();
 
   private digestBreaker = { state: 'closed' as 'closed' | 'open' | 'half-open', failures: 0, cooldownUntil: 0 };
   private readonly digestRequestTimeoutMs = 8000;
@@ -231,12 +284,46 @@ export class DataLoaderManager implements AppModule {
       void this.loadMarkets().then(async () => {
         if (SITE_VARIANT === 'finance' && getSecretState('WORLDMONITOR_API_KEY').present) {
           await this.loadStockAnalysis();
-          await this.loadStockBacktest();
-          await this.loadDailyMarketBrief(true);
         }
+      if (SITE_VARIANT === 'finance') {
+        await this.loadTradingPreferences();
+        await this.loadTradeIdeas();
+        await this.loadMarketRegime();
+        await this.loadSectorRotation();
+        await this.loadWatchlistFocus();
+        await this.loadTradeAlerts();
+        await this.loadIntradayOpportunities();
+        await this.loadPortfolioGuidance();
+        await this.loadOpportunityPriority();
+        await this.loadTradeJournal();
+        await this.loadSessionRecap();
+      }
       });
     };
     window.addEventListener('wm-market-watchlist-changed', this.boundMarketWatchlistHandler as EventListener);
+    window.addEventListener(PORTFOLIO_EVENT, this.boundMarketWatchlistHandler as EventListener);
+    this.boundTradeJournalHandler = () => {
+      if (SITE_VARIANT === 'finance') {
+        void this.loadTradeJournal();
+      }
+    };
+    window.addEventListener(TRADE_JOURNAL_EVENT, this.boundTradeJournalHandler as EventListener);
+    this.boundTradingPreferencesHandler = () => {
+      if (SITE_VARIANT === 'finance') {
+        this.latestTradingPreferences = getTradingPreferences();
+        void this.loadTradingPreferences();
+        void this.loadTradeAlerts();
+        void this.loadOpportunityPriority();
+        void this.loadRiskControls();
+      }
+    };
+    window.addEventListener(TRADING_PREFERENCES_EVENT, this.boundTradingPreferencesHandler as EventListener);
+    this.boundRiskControlsHandler = () => {
+      if (SITE_VARIANT === 'finance') {
+        void this.loadRiskControls();
+      }
+    };
+    window.addEventListener(RISK_CONTROLS_EVENT, this.boundRiskControlsHandler as EventListener);
   }
 
   destroy(): void {
@@ -246,7 +333,20 @@ export class DataLoaderManager implements AppModule {
     stopOrefPolling();
     if (this.boundMarketWatchlistHandler) {
       window.removeEventListener('wm-market-watchlist-changed', this.boundMarketWatchlistHandler as EventListener);
+      window.removeEventListener(PORTFOLIO_EVENT, this.boundMarketWatchlistHandler as EventListener);
       this.boundMarketWatchlistHandler = null;
+    }
+    if (this.boundTradeJournalHandler) {
+      window.removeEventListener(TRADE_JOURNAL_EVENT, this.boundTradeJournalHandler as EventListener);
+      this.boundTradeJournalHandler = null;
+    }
+    if (this.boundTradingPreferencesHandler) {
+      window.removeEventListener(TRADING_PREFERENCES_EVENT, this.boundTradingPreferencesHandler as EventListener);
+      this.boundTradingPreferencesHandler = null;
+    }
+    if (this.boundRiskControlsHandler) {
+      window.removeEventListener(RISK_CONTROLS_EVENT, this.boundRiskControlsHandler as EventListener);
+      this.boundRiskControlsHandler = null;
     }
   }
 
@@ -362,11 +462,47 @@ export class DataLoaderManager implements AppModule {
       if (shouldLoadAny(['markets', 'heatmap', 'commodities', 'crypto'])) {
         tasks.push({ name: 'markets', task: runGuarded('markets', () => this.loadMarkets()) });
       }
+      if (SITE_VARIANT === 'finance' && shouldLoad('india-trading-copilot')) {
+        tasks.push({ name: 'indiaTradingCopilot', task: runGuarded('indiaTradingCopilot', () => this.loadIndiaTradingCopilot()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('india-market-pulse')) {
+        tasks.push({ name: 'indiaMarketPulse', task: runGuarded('indiaMarketPulse', () => this.loadIndiaMarketPulse()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('finance-morning-cockpit')) {
+        tasks.push({ name: 'financeMorningCockpit', task: runGuarded('financeMorningCockpit', () => this.loadFinanceMorningCockpit()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('trading-preferences')) {
+        tasks.push({ name: 'tradingPreferences', task: runGuarded('tradingPreferences', () => this.loadTradingPreferences()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('opportunity-priority')) {
+        tasks.push({ name: 'opportunityPriority', task: runGuarded('opportunityPriority', () => this.loadOpportunityPriority()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('market-regime')) {
+        tasks.push({ name: 'marketRegime', task: runGuarded('marketRegime', () => this.loadMarketRegime()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('watchlist-focus')) {
+        tasks.push({ name: 'watchlistFocus', task: runGuarded('watchlistFocus', () => this.loadWatchlistFocus()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('trade-alerts')) {
+        tasks.push({ name: 'tradeAlerts', task: runGuarded('tradeAlerts', () => this.loadTradeAlerts()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('sector-rotation')) {
+        tasks.push({ name: 'sectorRotation', task: runGuarded('sectorRotation', () => this.loadSectorRotation()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('trade-journal')) {
+        tasks.push({ name: 'tradeJournal', task: runGuarded('tradeJournal', () => this.loadTradeJournal()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('session-recap')) {
+        tasks.push({ name: 'sessionRecap', task: runGuarded('sessionRecap', () => this.loadSessionRecap()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('intraday-opportunities')) {
+        tasks.push({ name: 'intradayOpportunities', task: runGuarded('intradayOpportunities', () => this.loadIntradayOpportunities()) });
+      }
+      if (SITE_VARIANT === 'finance' && shouldLoad('portfolio-guidance')) {
+        tasks.push({ name: 'portfolioGuidance', task: runGuarded('portfolioGuidance', () => this.loadPortfolioGuidance()) });
+      }
       if (SITE_VARIANT === 'finance' && getSecretState('WORLDMONITOR_API_KEY').present && shouldLoad('stock-analysis')) {
         tasks.push({ name: 'stockAnalysis', task: runGuarded('stockAnalysis', () => this.loadStockAnalysis()) });
-      }
-      if (SITE_VARIANT === 'finance' && getSecretState('WORLDMONITOR_API_KEY').present && shouldLoad('stock-backtest')) {
-        tasks.push({ name: 'stockBacktest', task: runGuarded('stockBacktest', () => this.loadStockBacktest()) });
       }
       if (shouldLoad('polymarket')) {
         tasks.push({ name: 'predictions', task: runGuarded('predictions', () => this.loadPredictions()) });
@@ -496,8 +632,72 @@ export class DataLoaderManager implements AppModule {
 
     this.updateSearchIndex();
 
-    if (SITE_VARIANT === 'finance' && getSecretState('WORLDMONITOR_API_KEY').present) {
-      await this.loadDailyMarketBrief();
+    if (SITE_VARIANT === 'finance') {
+      if (shouldLoad('trade-ideas')) {
+        await this.loadTradeIdeas().catch((error) => {
+          console.warn('[TradeIdeas] Failed to build trade ideas:', error);
+        });
+      }
+      if (shouldLoad('market-regime')) {
+        await this.loadMarketRegime().catch((error) => {
+          console.warn('[MarketRegime] Failed to build regime:', error);
+        });
+      }
+      if (shouldLoad('trading-preferences')) {
+        await this.loadTradingPreferences().catch((error) => {
+          console.warn('[TradingPreferences] Failed to load decision preferences:', error);
+        });
+      }
+      if (shouldLoad('finance-morning-cockpit')) {
+        await this.loadFinanceMorningCockpit().catch((error) => {
+          console.warn('[MorningCockpit] Failed to build morning cockpit:', error);
+        });
+      }
+      if (shouldLoad('opportunity-priority')) {
+        await this.loadOpportunityPriority().catch((error) => {
+          console.warn('[OpportunityPriority] Failed to rank opportunities:', error);
+        });
+      }
+      if (shouldLoad('watchlist-focus')) {
+        await this.loadWatchlistFocus().catch((error) => {
+          console.warn('[WatchlistFocus] Failed to build watchlist focus:', error);
+        });
+      }
+      if (shouldLoad('trade-alerts')) {
+        await this.loadTradeAlerts().catch((error) => {
+          console.warn('[TradeAlerts] Failed to build trade alerts:', error);
+        });
+      }
+      if (shouldLoad('sector-rotation')) {
+        await this.loadSectorRotation().catch((error) => {
+          console.warn('[SectorRotation] Failed to build sector rotation:', error);
+        });
+      }
+      if (shouldLoad('trade-journal')) {
+        await this.loadTradeJournal().catch((error) => {
+          console.warn('[TradeJournal] Failed to build trade journal:', error);
+        });
+      }
+      if (shouldLoad('session-recap')) {
+        await this.loadSessionRecap().catch((error) => {
+          console.warn('[SessionRecap] Failed to build session recap:', error);
+        });
+      }
+      if (shouldLoad('intraday-opportunities')) {
+        await this.loadIntradayOpportunities().catch((error) => {
+          console.warn('[Intraday] Failed to build scanner:', error);
+        });
+      }
+      if (shouldLoad('portfolio-guidance')) {
+        await this.loadPortfolioGuidance().catch((error) => {
+          console.warn('[Portfolio] Failed to build guidance:', error);
+        });
+      }
+      if (shouldLoad('risk-controls')) {
+        await this.loadRiskControls().catch((error) => {
+          console.warn('[RiskControls] Failed to build risk controls:', error);
+        });
+      }
     }
 
     const bootstrapTemporal = consumeServerAnomalies();
@@ -1030,7 +1230,7 @@ export class DataLoaderManager implements AppModule {
 
     this.ctx.allNews = collectedNews;
     this.ctx.initialLoadComplete = true;
-    mountCommunityWidget();
+    // mountCommunityWidget();  // disabled — conflicts with india trading copilot bottom nav
 
     this.ctx.map?.updateHotspotActivity(this.ctx.allNews);
 
@@ -1062,6 +1262,24 @@ export class DataLoaderManager implements AppModule {
       insightsPanel?.updateInsights([]);
     }
 
+    // Finance variant: score all collected news for India market impact
+    if (SITE_VARIANT === 'finance') {
+      const newsImpactPanel = this.ctx.panels['news-impact'] as NewsImpactPanel | undefined;
+      if (newsImpactPanel) {
+        const rawScored = collectedNews.map((item) =>
+          scoreNewsImpact({
+            title: item.title,
+            source: item.source,
+            url: item.link,
+            pubDate: item.pubDate instanceof Date ? item.pubDate.toISOString() : undefined,
+          }),
+        );
+        const ranked = filterAndRankArticles(rawScored, { minRelevance: 30, maxCount: 30 });
+        newsImpactPanel.renderArticles(ranked);
+        newsImpactPanel.setCount(ranked.filter((s) => s.relevanceScore >= 50).length);
+      }
+    }
+
     // Happy variant: run multi-stage positive news pipeline + map layers
     if (SITE_VARIANT === 'happy') {
       await this.loadHappySupplementaryAndRender();
@@ -1081,8 +1299,18 @@ export class DataLoaderManager implements AppModule {
       const targetSymbols = targets.map((target) => target.symbol);
       const storedHistory = await fetchStockAnalysisHistory(targets.length);
       const cachedSnapshots = getLatestStockAnalysisSnapshots(storedHistory, targets.length);
+      const cachedDecisionMap = buildSymbolDecisionMap(
+        cachedSnapshots.map((item) => item.symbol),
+        this.latestIndiaPulse,
+        cachedSnapshots,
+        this.latestChartStructures,
+        this.latestIntradayStructures,
+        this.latestMarketRegime,
+        this.latestTradeIdeas,
+        this.latestSectorRotationSnapshot,
+      );
       if (cachedSnapshots.length > 0) {
-        panel.renderAnalyses(cachedSnapshots, storedHistory, 'cached');
+        panel.renderAnalyses(cachedSnapshots, storedHistory, 'cached', cachedDecisionMap);
       }
 
       if (hasFreshStockAnalysisHistory(storedHistory, targetSymbols)) {
@@ -1099,52 +1327,36 @@ export class DataLoaderManager implements AppModule {
         return;
       }
       const nextHistory = mergeStockAnalysisHistory(storedHistory, results);
-      panel.renderAnalyses(results, nextHistory, 'live');
+      const decisionMap = buildSymbolDecisionMap(
+        results.map((item) => item.symbol),
+        this.latestIndiaPulse,
+        results,
+        this.latestChartStructures,
+        this.latestIntradayStructures,
+        this.latestMarketRegime,
+        this.latestTradeIdeas,
+        this.latestSectorRotationSnapshot,
+      );
+      panel.renderAnalyses(results, nextHistory, 'live', decisionMap);
     } catch (error) {
       console.error('[StockAnalysis] failed:', error);
       const cachedHistory = await fetchStockAnalysisHistory().catch(() => ({}));
       const cachedSnapshots = getLatestStockAnalysisSnapshots(cachedHistory);
       if (cachedSnapshots.length > 0) {
-        panel.renderAnalyses(cachedSnapshots, cachedHistory, 'cached');
+        const cachedDecisionMap = buildSymbolDecisionMap(
+          cachedSnapshots.map((item) => item.symbol),
+          this.latestIndiaPulse,
+          cachedSnapshots,
+          this.latestChartStructures,
+          this.latestIntradayStructures,
+          this.latestMarketRegime,
+          this.latestTradeIdeas,
+          this.latestSectorRotationSnapshot,
+        );
+        panel.renderAnalyses(cachedSnapshots, cachedHistory, 'cached', cachedDecisionMap);
         return;
       }
       panel.showError('Premium stock analysis is temporarily unavailable.');
-    }
-  }
-
-  async loadStockBacktest(): Promise<void> {
-    const panel = this.ctx.panels['stock-backtest'] as StockBacktestPanel | undefined;
-    if (!panel) return;
-
-    try {
-      const targets = getStockAnalysisTargets();
-      const targetSymbols = targets.map((target) => target.symbol);
-      const stored = await fetchStoredStockBacktests(targets.length);
-      if (stored.length > 0) {
-        panel.renderBacktests(stored, 'cached');
-      }
-      if (hasFreshStoredStockBacktests(stored, targetSymbols)) {
-        return;
-      }
-
-      const staleSymbols = getMissingOrStaleStoredStockBacktests(stored, targetSymbols);
-      const staleTargets = targets.filter((target) => staleSymbols.includes(target.symbol));
-      const results = await fetchStockBacktestsForTargets(staleTargets);
-      if (results.length === 0) {
-        if (stored.length === 0) {
-          panel.showRetrying('Backtesting is waiting for eligible watchlist symbols.');
-        }
-        return;
-      }
-      panel.renderBacktests(results);
-    } catch (error) {
-      console.error('[StockBacktest] failed:', error);
-      const stored = await fetchStoredStockBacktests().catch(() => []);
-      if (stored.length > 0) {
-        panel.renderBacktests(stored, 'cached');
-        return;
-      }
-      panel.showError('Premium stock backtesting is temporarily unavailable.');
     }
   }
 
@@ -1287,54 +1499,289 @@ export class DataLoaderManager implements AppModule {
     }
   }
 
-  async loadDailyMarketBrief(force = false): Promise<void> {
-    if (SITE_VARIANT !== 'finance' || !getSecretState('WORLDMONITOR_API_KEY').present) return;
-    if (this.ctx.isDestroyed || this.ctx.inFlight.has('dailyMarketBrief')) return;
-
-    this.ctx.inFlight.add('dailyMarketBrief');
+  async loadIndiaMarketPulse(): Promise<void> {
     try {
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      const cached = await getCachedDailyMarketBrief(timezone);
-
-      if (cached?.available) {
-        this.callPanel('daily-market-brief', 'renderBrief', cached, 'cached');
+      await this.loadIndiaMarketCalendar();
+      const holdings = getPortfolioHoldings();
+      const snapshot = await fetchIndiaMarketPulse(holdings.map((item) => item.symbol));
+      this.latestIndiaPulse = snapshot.quotes;
+      this.latestTradingPreferences = getTradingPreferences();
+      const chartSymbols = snapshot.quotes.filter((item) => item.symbol.endsWith('.NS')).map((item) => item.symbol);
+      this.latestChartStructures = await fetchChartStructures(chartSymbols).catch(() => new Map());
+      this.latestIntradayStructures = await fetchIntradayStructures(chartSymbols).catch(() => new Map());
+      (this.ctx.panels['india-market-pulse'] as IndiaMarketPulsePanel | undefined)?.renderPulse(snapshot);
+      if (getSecretState('WORLDMONITOR_API_KEY').present && this.ctx.panels['stock-analysis']) {
+        await this.loadStockAnalysis().catch(() => undefined);
       }
-
-      if (!force && cached && !shouldRefreshDailyBrief(cached, timezone)) {
-        return;
-      }
-
-      if (!cached) {
-        this.callPanel('daily-market-brief', 'showLoading', 'Building daily market brief...');
-      }
-
-      const brief = await buildDailyMarketBrief({
-        markets: this.ctx.latestMarkets,
-        newsByCategory: this.ctx.newsByCategory,
-        timezone,
-      });
-
-      if (!brief.available) {
-        if (!cached?.available) {
-          this.callPanel('daily-market-brief', 'showUnavailable');
-        }
-        return;
-      }
-
-      await cacheDailyMarketBrief(brief);
-      this.callPanel('daily-market-brief', 'renderBrief', brief, 'live');
+      await this.loadMarketRegime();
+      await this.loadSectorRotation();
+      await this.loadWatchlistFocus();
+      await this.loadTradeAlerts();
+      await this.loadIntradayOpportunities();
+      await this.loadPortfolioGuidance();
+      await this.loadOpportunityPriority();
+      await this.loadSessionRecap();
+      this.loadChartAnalysis();
+      this.syncIndiaTradingCopilot();
     } catch (error) {
-      console.warn('[DailyBrief] Failed to build daily market brief:', error);
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      const cached = await getCachedDailyMarketBrief(timezone).catch(() => null);
-      if (cached?.available) {
-        this.callPanel('daily-market-brief', 'renderBrief', cached, 'cached');
-        return;
-      }
-      this.callPanel('daily-market-brief', 'showError', 'Failed to build daily market brief. Retrying later.');
-    } finally {
-      this.ctx.inFlight.delete('dailyMarketBrief');
+      (this.ctx.panels['india-market-pulse'] as IndiaMarketPulsePanel | undefined)?.showError('Failed to load India market pulse.');
+      throw error;
     }
+  }
+
+  async loadIndiaTradingCopilot(): Promise<void> {
+    await this.loadIndiaMarketPulse();
+    await this.loadTradeIdeas();
+    await this.loadTradeJournal();
+    await this.loadTradingPreferences();
+    await this.loadRiskControls();
+    await this.loadFinanceMorningCockpit();
+    this.syncIndiaTradingCopilot();
+  }
+
+  private syncIndiaTradingCopilot(): void {
+    (this.ctx.panels['india-trading-copilot'] as IndiaTradingCopilotApp | undefined)?.renderHomeState({
+      morningCockpit: this.latestFinanceMorningCockpitSnapshot,
+      calendar: this.latestIndiaCalendarSnapshot,
+      regime: this.latestMarketRegime,
+      riskControls: this.latestRiskControlsSnapshot,
+      opportunityPriority: this.latestOpportunityPrioritySnapshot,
+      intraday: this.latestIntradaySnapshot,
+      portfolio: this.latestPortfolioGuidance,
+      preferences: this.latestTradingPreferencesSnapshot,
+      pulse: this.latestIndiaPulse,
+    });
+  }
+
+  loadChartAnalysis(): void {
+    const panel = this.ctx.panels['chart-analysis'] as ChartAnalysisPanel | undefined;
+    if (!panel) return;
+
+    // Pick primary symbol: prefer ^NSEI (Nifty 50), fallback to first NS quote
+    const primaryQuote =
+      this.latestIndiaPulse.find((q) => q.symbol === '^NSEI') ??
+      this.latestIndiaPulse.find((q) => q.symbol.endsWith('.NS')) ??
+      this.latestIndiaPulse[0];
+
+    if (!primaryQuote) return;
+
+    const structure = this.latestChartStructures.get(primaryQuote.symbol) ?? null;
+
+    // Build synthetic Candle[] from sparkline close prices (sparkline = daily close array)
+    const sparkline: number[] = structure?.sparkline ?? [];
+    const candles: Candle[] = sparkline.length >= 2
+      ? sparkline.map((close, i) => {
+          const open = i > 0 ? sparkline[i - 1]! : close;
+          const high = Math.max(open, close) * 1.004;
+          const low = Math.min(open, close) * 0.996;
+          const volume = 1_000_000; // synthetic; used only for volume factor direction
+          const timestamp = Date.now() - (sparkline.length - 1 - i) * 86_400_000;
+          return { open, high, close, low, volume, timestamp };
+        })
+      : [];
+
+    const patterns = detectCandlePatterns(candles);
+    const signal = computeMLSignal(
+      primaryQuote.symbol,
+      candles,
+      patterns,
+      structure,
+      this.latestMarketRegime,
+    );
+
+    panel.renderAnalysis({
+      symbol: primaryQuote.symbol,
+      displayName: primaryQuote.name ?? primaryQuote.symbol,
+      patterns,
+      signal,
+      structure,
+      candles,
+    });
+  }
+
+  async loadTradeIdeas(): Promise<void> {
+    const snapshot = buildTradeIdeaSnapshot(this.ctx.newsByCategory, this.latestIndiaPulse);
+    this.latestTradeIdeas = snapshot;
+    (this.ctx.panels['trade-ideas'] as TradeIdeasPanel | undefined)?.renderIdeas(snapshot);
+    await this.loadMarketRegime();
+    await this.loadSectorRotation();
+    await this.loadWatchlistFocus();
+    await this.loadTradeAlerts();
+    await this.loadIntradayOpportunities();
+    await this.loadPortfolioGuidance();
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadMarketRegime(): Promise<void> {
+    const snapshot = buildMarketRegimeSnapshot(this.latestIndiaPulse, this.latestChartStructures, this.latestTradeIdeas, this.latestIndiaCalendarSnapshot);
+    this.latestMarketRegime = snapshot;
+    setDecisionContextSnapshot({ regimeTag: snapshot.state });
+    (this.ctx.panels['market-regime'] as MarketRegimePanel | undefined)?.renderSnapshot(snapshot);
+    void this.loadRiskControls();
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadWatchlistFocus(): Promise<void> {
+    const snapshot = buildWatchlistFocusSnapshot(
+      this.latestIndiaPulse,
+      this.latestChartStructures,
+      this.latestIntradayStructures,
+      this.latestMarketRegime,
+      this.latestTradeIdeas,
+      this.latestSectorRotationSnapshot,
+    );
+    this.latestWatchlistFocusSnapshot = snapshot;
+    (this.ctx.panels['watchlist-focus'] as WatchlistFocusPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadTradeAlerts(): Promise<void> {
+    const snapshot = buildTradeAlertSnapshot(
+      this.latestIndiaPulse,
+      this.latestChartStructures,
+      this.latestIntradayStructures,
+      this.latestMarketRegime,
+      this.latestTradeIdeas,
+      this.latestSectorRotationSnapshot,
+      this.latestTradingPreferences,
+      this.latestIndiaCalendarSnapshot,
+    );
+    this.latestTradeAlertsSnapshot = snapshot;
+    (this.ctx.panels['trade-alerts'] as TradeAlertsPanel | undefined)?.renderSnapshot(snapshot);
+    dispatchTradeAlertToasts(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadOpportunityPriority(): Promise<void> {
+    const snapshot = buildOpportunityPrioritySnapshot(
+      this.latestTradeAlertsSnapshot,
+      this.latestIntradaySnapshot,
+      this.latestWatchlistFocusSnapshot,
+      this.latestSectorRotationSnapshot,
+      this.latestMarketRegime,
+      this.latestTradingPreferences,
+    );
+    this.latestOpportunityPrioritySnapshot = snapshot;
+    (this.ctx.panels['opportunity-priority'] as OpportunityPriorityPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadTradingPreferences(): Promise<void> {
+    const snapshot = buildTradingPreferencesSnapshot();
+    this.latestTradingPreferences = snapshot.preferences;
+    this.latestTradingPreferencesSnapshot = snapshot;
+    (this.ctx.panels['trading-preferences'] as TradingPreferencesPanel | undefined)?.renderSnapshot(snapshot);
+    void this.loadRiskControls();
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadSectorRotation(): Promise<void> {
+    const snapshot = buildSectorRotationSnapshot(
+      this.latestIndiaPulse,
+      this.latestChartStructures,
+      this.latestIntradayStructures,
+      this.latestMarketRegime,
+    );
+    this.latestSectorRotationSnapshot = snapshot;
+    (this.ctx.panels['sector-rotation'] as SectorRotationPanel | undefined)?.renderSnapshot(snapshot);
+    if (SITE_VARIANT === 'finance' && getSecretState('WORLDMONITOR_API_KEY').present && this.ctx.panels['stock-analysis']) {
+      await this.loadStockAnalysis().catch((error) => {
+        console.warn('[StockAnalysis] Failed to refresh after sector rotation:', error);
+      });
+    }
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadTradeJournal(): Promise<void> {
+    const snapshot = buildTradeJournalSnapshot();
+    this.latestTradeJournalSnapshot = snapshot;
+    (this.ctx.panels['trade-journal'] as TradeJournalPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadSessionRecap(): Promise<void> {
+    const snapshot = buildSessionRecapSnapshot(
+      this.latestMarketRegime,
+      this.latestTradeAlertsSnapshot,
+      this.latestSectorRotationSnapshot,
+      this.latestTradeJournalSnapshot,
+      this.latestIntradaySnapshot,
+      this.latestIndiaCalendarSnapshot,
+    );
+    (this.ctx.panels['session-recap'] as SessionRecapPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadFinanceMorningCockpit(): Promise<void> {
+    const recap = buildSessionRecapSnapshot(
+      this.latestMarketRegime,
+      this.latestTradeAlertsSnapshot,
+      this.latestSectorRotationSnapshot,
+      this.latestTradeJournalSnapshot,
+      this.latestIntradaySnapshot,
+      this.latestIndiaCalendarSnapshot,
+    );
+    const snapshot = buildFinanceMorningCockpitSnapshot(
+      recap,
+      this.latestMarketRegime,
+      this.latestTradeAlertsSnapshot,
+      this.latestSectorRotationSnapshot,
+      this.latestTradeJournalSnapshot,
+      this.latestIntradaySnapshot,
+      this.latestIndiaCalendarSnapshot,
+      this.latestTradeIdeas,
+      this.latestIndiaPulse,
+    );
+    this.latestFinanceMorningCockpitSnapshot = snapshot;
+    (this.ctx.panels['finance-morning-cockpit'] as FinanceMorningCockpitPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadIndiaMarketCalendar(): Promise<void> {
+    const snapshot = buildIndiaMarketCalendarSnapshot();
+    this.latestIndiaCalendarSnapshot = snapshot;
+    (this.ctx.panels['india-market-calendar'] as IndiaMarketCalendarPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadIntradayOpportunities(): Promise<void> {
+    const snapshot = buildIntradayOpportunitySnapshot(
+      this.latestIndiaPulse,
+      this.latestTradeIdeas,
+      this.latestSectorRotationSnapshot,
+      this.latestChartStructures,
+      this.latestMarketRegime,
+      this.latestIntradayStructures,
+    );
+    this.latestIntradaySnapshot = snapshot;
+    (this.ctx.panels['intraday-opportunities'] as IntradayOpportunitiesPanel | undefined)?.renderSnapshot(snapshot);
+    await this.loadOpportunityPriority();
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadPortfolioGuidance(): Promise<void> {
+    const holdings = getPortfolioHoldings();
+    const guidance = buildPortfolioGuidance(holdings, this.latestIndiaPulse, this.latestTradeIdeas, this.latestChartStructures, this.latestMarketRegime, this.latestSectorRotationSnapshot);
+    this.latestPortfolioGuidance = guidance;
+    (this.ctx.panels['portfolio-guidance'] as PortfolioGuidancePanel | undefined)?.renderGuidance(guidance);
+    (this.ctx.panels['my-portfolio'] as MyPortfolioPanel | undefined)?.renderGuidance(guidance);
+    await this.loadRiskControls();
+    this.syncIndiaTradingCopilot();
+  }
+
+  async loadRiskControls(): Promise<void> {
+    const snapshot = buildRiskControlsSnapshot({
+      pulse: this.latestIndiaPulse,
+      regime: this.latestMarketRegime,
+      tradingPreferences: this.latestTradingPreferences,
+      chartStructures: this.latestChartStructures,
+      intradayOpportunities: this.latestIntradaySnapshot,
+      tradeIdeas: this.latestTradeIdeas,
+      watchlistFocus: this.latestWatchlistFocusSnapshot,
+    });
+    this.latestRiskControlsSnapshot = snapshot;
+    (this.ctx.panels['risk-controls'] as RiskControlsPanel | undefined)?.renderSnapshot(snapshot);
+    this.syncIndiaTradingCopilot();
   }
 
   async loadPredictions(): Promise<void> {

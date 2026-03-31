@@ -16,6 +16,12 @@
   background: var(--bg);
   scrollbar-width: none;
   -ms-overflow-style: none;
+  /* Trailing fade to hint at hidden tabs beyond the right edge */
+  -webkit-mask-image: linear-gradient(to right, black 0, black calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to right, black 0, black calc(100% - 44px), transparent 100%);
+  /* Smooth tab scrolling on mobile */
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* When .panel-content contains tabs (at any depth), remove top padding
@@ -55,6 +61,8 @@
   transition: all 0.15s ease;
   white-space: nowrap;
   flex-shrink: 0;
+  /* Minimum touch target height for mobile (Apple HIG: 44pt) */
+  min-height: 36px;
 }
 
 .panel-tab:hover {
@@ -2143,4 +2151,78 @@
 .deduction-result.error { color: var(--semantic-critical, #ef4444); }
 .deduction-result h3 { margin-top: 12px; margin-bottom: 4px; font-size: 1.1em; color: var(--text-bright, #fff); }
 .deduction-result ul { padding-left: 20px; margin-top: 4px; }
+
+/* ==========================================================
+   Trading Panel Visual Utilities (Fix 4)
+   ========================================================== */
+
+/* Trading color utilities */
+.text-bull { color: #00c48c !important; }
+.text-bear { color: #ff4757 !important; }
+.text-neutral { color: #a0a0a0 !important; }
+.text-warn { color: #ffa502 !important; }
+.bg-bull-subtle { background: rgba(0,196,140,0.08) !important; }
+.bg-bear-subtle { background: rgba(255,71,87,0.08) !important; }
+.bg-warn-subtle { background: rgba(255,165,2,0.08) !important; }
+
+/* Trade action badges */
+.action-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.action-badge.buy { background: rgba(0,196,140,0.15); color: #00c48c; }
+.action-badge.sell, .action-badge.reduce { background: rgba(255,71,87,0.15); color: #ff4757; }
+.action-badge.hold { background: rgba(61,127,255,0.15); color: #3d7fff; }
+.action-badge.wait { background: rgba(160,160,160,0.15); color: #a0a0a0; }
+.action-badge.trim { background: rgba(255,165,2,0.15); color: #ffa502; }
+
+/* Impact magnitude badges */
+.impact-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.impact-badge.critical { background: rgba(255,71,87,0.2); color: #ff4757; }
+.impact-badge.high { background: rgba(255,165,2,0.2); color: #ffa502; }
+.impact-badge.medium { background: rgba(61,127,255,0.15); color: #3d7fff; }
+.impact-badge.low { background: rgba(160,160,160,0.1); color: #a0a0a0; }
+
+/* Compact data rows for trading panels */
+.trade-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border, #2a2d3a);
+  gap: 8px;
+}
+.trade-row:last-child { border-bottom: none; }
+.trade-row .symbol { font-size: 12px; font-weight: 700; color: var(--text, #e8eaf0); }
+.trade-row .label { font-size: 11px; color: var(--text-dim, #8890a4); }
+.trade-row .price { font-size: 12px; font-weight: 600; font-family: monospace; }
+
+/* Sparkline container */
+.sparkline-container { display: flex; align-items: center; gap: 1px; height: 24px; }
+.sparkline-bar { width: 3px; border-radius: 1px; }
+
+/* Zone header for dashboard sections */
+.zone-header {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-dim, #8890a4);
+  padding: 12px 0 8px;
+  border-bottom: 1px solid var(--border, #2a2d3a);
+  margin-bottom: 8px;
+}
 .deduction-result li { margin-bottom: 4px; }

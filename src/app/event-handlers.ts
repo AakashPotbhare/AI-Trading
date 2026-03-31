@@ -806,7 +806,24 @@ export class EventHandlerManager implements AppModule {
     const el = document.getElementById('headerClock');
     if (!el) return;
     const tick = () => {
-      el.textContent = new Date().toUTCString().replace('GMT', 'UTC');
+      if (SITE_VARIANT === 'finance') {
+        const now = new Date();
+        const parts = new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        }).formatToParts(now);
+        const get = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+        el.textContent = `${get('weekday')}, ${get('day')} ${get('month')} ${get('year')} ${get('hour')}:${get('minute')}:${get('second')} IST`;
+      } else {
+        el.textContent = new Date().toUTCString().replace('GMT', 'UTC');
+      }
     };
     tick();
     this.clockIntervalId = setInterval(tick, 1000);

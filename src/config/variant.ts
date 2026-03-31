@@ -23,6 +23,10 @@ export const SITE_VARIANT: string = (() => {
   if (h.startsWith('commodity.')) return 'commodity';
 
   if (h === 'localhost' || h === '127.0.0.1') {
+    // If the dev server was started with an explicit VITE_VARIANT, honour it over localStorage.
+    // This ensures `npm run dev:finance` always loads the finance variant even if a previous
+    // session stored a different variant in localStorage.
+    if (buildVariant !== 'full') return buildVariant;
     const stored = localStorage.getItem('worldmonitor-variant');
     if (stored === 'tech' || stored === 'full' || stored === 'finance' || stored === 'happy' || stored === 'commodity') return stored;
     return buildVariant;

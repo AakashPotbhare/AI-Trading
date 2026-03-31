@@ -7,7 +7,6 @@ import {
   NewsPanel,
   MarketPanel,
   StockAnalysisPanel,
-  StockBacktestPanel,
   HeatmapPanel,
   CommoditiesPanel,
   CryptoPanel,
@@ -29,18 +28,41 @@ import {
   MacroSignalsPanel,
   ETFFlowsPanel,
   StablecoinPanel,
+  IndiaMarketPulsePanel,
+  IndiaMarketCalendarPanel,
+  FinanceMorningCockpitPanel,
+  MarketRegimePanel,
+  RiskControlsPanel,
+  WatchlistFocusPanel,
+  TradeAlertsPanel,
+  TradeJournalPanel,
+  SectorRotationPanel,
+  SessionRecapPanel,
+  OpportunityPriorityPanel,
+  TradingPreferencesPanel,
+  IntradayOpportunitiesPanel,
+  PortfolioGuidancePanel,
+  MyPortfolioPanel,
+  RiskCalculatorPanel,
   UcdpEventsPanel,
   InvestmentsPanel,
   TradePolicyPanel,
   SupplyChainPanel,
   GulfEconomiesPanel,
   WorldClockPanel,
+  TradeIdeasPanel,
+  NewsImpactPanel,
   AirlineIntelPanel,
   AviationCommandBar,
   MilitaryCorrelationPanel,
   EscalationCorrelationPanel,
   EconomicCorrelationPanel,
   DisasterCorrelationPanel,
+  ChartAnalysisPanel,
+  StockInsightPanel,
+  CandlestickPatternPanel,
+  PaperTradingPanel,
+  IndiaTradingCopilotApp,
 } from '@/components';
 import { SatelliteFiresPanel } from '@/components/SatelliteFiresPanel';
 import { focusInvestmentOnMap } from '@/services/investments-focus';
@@ -58,6 +80,7 @@ import { t } from '@/services/i18n';
 import { getCurrentTheme } from '@/utils';
 import { trackCriticalBannerAction } from '@/services/analytics';
 import { getSecretState } from '@/services/runtime-config';
+import { INDIA_TRADING_THEME } from '@/config/india-trading';
 
 export interface PanelLayoutCallbacks {
   openCountryStory: (code: string, name: string) => void;
@@ -118,6 +141,20 @@ export class PanelLayoutManager implements AppModule {
   }
 
   renderLayout(): void {
+    const isFinance = SITE_VARIANT === 'finance';
+    if (isFinance) {
+      this.ctx.container.innerHTML = `
+        ${this.ctx.isDesktopApp ? '<div class="tauri-titlebar" data-tauri-drag-region></div>' : ''}
+        <div class="finance-app-shell">
+          <main class="finance-app-main">
+            <div class="finance-app-grid" id="panelsGrid"></div>
+          </main>
+        </div>
+      `;
+      this.createPanels();
+      return;
+    }
+
     this.ctx.container.innerHTML = `
       ${this.ctx.isDesktopApp ? '<div class="tauri-titlebar" data-tauri-drag-region></div>' : ''}
       <div class="header">
@@ -125,7 +162,12 @@ export class PanelLayoutManager implements AppModule {
           <button class="hamburger-btn" id="hamburgerBtn" aria-label="Menu">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <div class="variant-switcher">${(() => {
+          ${isFinance ? `
+            <div style="display:grid;gap:2px;min-width:0">
+              <span class="logo">${escapeHtml(INDIA_TRADING_THEME.title)}</span>
+              <span style="font-size:11px;color:var(--text-dim);letter-spacing:.04em">${escapeHtml(INDIA_TRADING_THEME.subtitle)} · ${escapeHtml(INDIA_TRADING_THEME.market)}</span>
+            </div>
+          ` : `<div class="variant-switcher">${(() => {
         const local = this.ctx.isDesktopApp || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
         const inIframe = window.self !== window.top;
         const vHref = (v: string, prod: string) => local || SITE_VARIANT === v ? '#' : prod;
@@ -175,15 +217,15 @@ export class PanelLayoutManager implements AppModule {
               <span class="variant-icon">☀️</span>
               <span class="variant-label">Good News</span>
             </a>`;
-      })()}</div>
-          <span class="logo">MONITOR</span><span class="logo-mobile">World Monitor</span><span class="version">v${__APP_VERSION__}</span>${BETA_MODE ? '<span class="beta-badge">BETA</span>' : ''}
-          <a href="https://x.com/eliehabib" target="_blank" rel="noopener" class="credit-link">
+      })()}</div>`}
+          ${isFinance ? `<span class="version">focused workspace</span>` : `<span class="logo">MONITOR</span><span class="logo-mobile">World Monitor</span><span class="version">v${__APP_VERSION__}</span>${BETA_MODE ? '<span class="beta-badge">BETA</span>' : ''}`}
+          ${isFinance ? '' : `<a href="https://x.com/eliehabib" target="_blank" rel="noopener" class="credit-link">
             <svg class="x-logo" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
             <span class="credit-text">@eliehabib</span>
           </a>
           <a href="https://github.com/koala73/worldmonitor" target="_blank" rel="noopener" class="github-link" title="${t('header.viewOnGitHub')}">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-          </a>
+          </a>`}
           <button class="mobile-settings-btn" id="mobileSettingsBtn" title="${t('header.settings')}">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
@@ -191,7 +233,7 @@ export class PanelLayoutManager implements AppModule {
             <span class="status-dot"></span>
             <span>${t('header.live')}</span>
           </div>
-          <div class="region-selector">
+          <div class="region-selector" ${isFinance ? 'style="display:none"' : ''}>
             <select id="regionSelect" class="region-select">
               <option value="global">${t('components.deckgl.views.global')}</option>
               <option value="america">${t('components.deckgl.views.americas')}</option>
@@ -208,7 +250,7 @@ export class PanelLayoutManager implements AppModule {
           </button>
         </div>
         <div class="header-right">
-          ${this.ctx.isDesktopApp ? '' : `<div class="download-wrapper" id="downloadWrapper">
+          ${this.ctx.isDesktopApp || isFinance ? '' : `<div class="download-wrapper" id="downloadWrapper">
             <button class="download-btn" id="downloadBtn" title="${t('header.downloadApp')}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span id="downloadBtnLabel">${t('header.downloadApp')}</span>
@@ -216,7 +258,7 @@ export class PanelLayoutManager implements AppModule {
             <div class="download-dropdown" id="downloadDropdown"></div>
           </div>`}
           <button class="search-btn" id="searchBtn"><kbd>⌘K</kbd> ${t('header.search')}</button>
-          ${this.ctx.isDesktopApp ? '' : `<button class="copy-link-btn" id="copyLinkBtn">${t('header.copyLink')}</button>`}
+          ${this.ctx.isDesktopApp || isFinance ? '' : `<button class="copy-link-btn" id="copyLinkBtn">${t('header.copyLink')}</button>`}
           ${this.ctx.isDesktopApp ? '' : `<button class="fullscreen-btn" id="fullscreenBtn" title="${t('header.fullscreen')}">⛶</button>`}
           ${SITE_VARIANT === 'happy' ? `<button class="tv-mode-btn" id="tvModeBtn" title="TV Mode (Shift+T)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></button>` : ''}
           <span id="unifiedSettingsMount"></span>
@@ -230,7 +272,7 @@ export class PanelLayoutManager implements AppModule {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
-        <div class="mobile-menu-divider"></div>
+        ${isFinance ? '' : `<div class="mobile-menu-divider"></div>
         ${(() => {
         const variants = [
           { key: 'full', icon: '🌍', label: t('header.world') },
@@ -246,9 +288,9 @@ export class PanelLayoutManager implements AppModule {
             ${v.key === SITE_VARIANT ? '<span class="mobile-menu-check">✓</span>' : ''}
           </button>`
         ).join('');
-      })()}
+      })()}`}
         <div class="mobile-menu-divider"></div>
-        <button class="mobile-menu-item" id="mobileMenuRegion">
+        <button class="mobile-menu-item" id="mobileMenuRegion" ${isFinance ? 'style="display:none"' : ''}>
           <span class="mobile-menu-item-icon">🌐</span>
           <span class="mobile-menu-item-label">${t('components.deckgl.views.global')}</span>
           <span class="mobile-menu-chevron">▸</span>
@@ -262,7 +304,7 @@ export class PanelLayoutManager implements AppModule {
           <span class="mobile-menu-item-icon">${getCurrentTheme() === 'dark' ? '☀️' : '🌙'}</span>
           <span class="mobile-menu-item-label">${getCurrentTheme() === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
         </button>
-        <a class="mobile-menu-item" href="https://x.com/eliehabib" target="_blank" rel="noopener">
+        ${isFinance ? '' : `<a class="mobile-menu-item" href="https://x.com/eliehabib" target="_blank" rel="noopener">
           <span class="mobile-menu-item-icon"><svg class="x-logo" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
           <span class="mobile-menu-item-label">@eliehabib</span>
         </a>
@@ -272,7 +314,7 @@ export class PanelLayoutManager implements AppModule {
           <a href="${this.ctx.isDesktopApp ? 'https://worldmonitor.app/blog/' : 'https://www.worldmonitor.app/blog/'}" target="_blank" rel="noopener">Blog</a>
           <a href="${this.ctx.isDesktopApp ? 'https://worldmonitor.app/docs' : 'https://www.worldmonitor.app/docs'}" target="_blank" rel="noopener">Docs</a>
           <a href="https://status.worldmonitor.app/" target="_blank" rel="noopener">Status</a>
-        </div>
+        </div>`}
         <div class="mobile-menu-version">v${__APP_VERSION__}</div>
       </nav>
       <div class="region-sheet-backdrop" id="regionSheetBackdrop"></div>
@@ -299,7 +341,7 @@ export class PanelLayoutManager implements AppModule {
         <div class="map-section" id="mapSection">
           <div class="panel-header">
             <div class="panel-header-left">
-              <span class="panel-title">${SITE_VARIANT === 'tech' ? t('panels.techMap') : SITE_VARIANT === 'happy' ? 'Good News Map' : t('panels.map')}</span>
+              <span class="panel-title">${SITE_VARIANT === 'finance' ? 'Global To India Catalyst Map' : SITE_VARIANT === 'tech' ? t('panels.techMap') : SITE_VARIANT === 'happy' ? 'Good News Map' : t('panels.map')}</span>
             </div>
             <span class="header-clock" id="headerClock" translate="no"></span>
             <div class="map-header-actions">
@@ -325,7 +367,7 @@ export class PanelLayoutManager implements AppModule {
         <div class="panels-grid" id="panelsGrid"></div>
         <button class="search-mobile-fab" id="searchMobileFab" aria-label="Search">\u{1F50D}</button>
       </div>
-      <footer class="site-footer">
+      ${isFinance ? '' : `<footer class="site-footer">
         <div class="site-footer-brand">
           <img src="/favico/favicon-32x32.png" alt="" width="28" height="28" class="site-footer-icon" />
           <div class="site-footer-brand-text">
@@ -343,7 +385,7 @@ export class PanelLayoutManager implements AppModule {
           <a href="https://x.com/worldmonitorai" target="_blank" rel="noopener">X</a>
         </nav>
         <span class="site-footer-copy">&copy; ${new Date().getFullYear()} World Monitor</span>
-      </footer>
+      </footer>`}
     `;
 
     this.createPanels();
@@ -490,6 +532,17 @@ export class PanelLayoutManager implements AppModule {
   private createPanels(): void {
     const panelsGrid = document.getElementById('panelsGrid')!;
 
+    if (SITE_VARIANT === 'finance') {
+      const financeApp = this.createPanel('india-trading-copilot', () => new IndiaTradingCopilotApp());
+      if (financeApp) {
+        const el = financeApp.getElement();
+        panelsGrid.appendChild(el);
+        void replayPendingCalls('india-trading-copilot', financeApp);
+      }
+      this.resolvedPanelOrder = ['india-trading-copilot'];
+      return;
+    }
+
     const mapContainer = document.getElementById('mapContainer') as HTMLElement;
     const preferGlobe = loadFromStorage<string>(STORAGE_KEYS.mapMode, 'flat') === 'globe';
     this.ctx.map = new MapContainer(mapContainer, {
@@ -509,20 +562,35 @@ export class PanelLayoutManager implements AppModule {
 
     this.createPanel('heatmap', () => new HeatmapPanel());
     this.createPanel('markets', () => new MarketPanel());
+    this.createPanel('finance-morning-cockpit', () => new FinanceMorningCockpitPanel());
+    this.createPanel('india-market-calendar', () => new IndiaMarketCalendarPanel());
+    this.createPanel('opportunity-priority', () => new OpportunityPriorityPanel());
+    this.createPanel('india-market-pulse', () => new IndiaMarketPulsePanel());
+    this.createPanel('trading-preferences', () => new TradingPreferencesPanel());
+    this.createPanel('market-regime', () => new MarketRegimePanel());
+    this.createPanel('risk-controls', () => new RiskControlsPanel());
+    this.createPanel('watchlist-focus', () => new WatchlistFocusPanel());
+    this.createPanel('trade-alerts', () => new TradeAlertsPanel());
+    this.createPanel('sector-rotation', () => new SectorRotationPanel());
+    this.createPanel('trade-journal', () => new TradeJournalPanel());
+    this.createPanel('session-recap', () => new SessionRecapPanel());
+    this.createPanel('intraday-opportunities', () => new IntradayOpportunitiesPanel());
+    this.createPanel('portfolio-guidance', () => new PortfolioGuidancePanel());
+    this.createPanel('my-portfolio', () => new MyPortfolioPanel());
+    this.createPanel('risk-calculator', () => new RiskCalculatorPanel());
+    this.createPanel('trade-ideas', () => new TradeIdeasPanel());
+    this.createPanel('news-impact', () => new NewsImpactPanel());
+    this.createPanel('chart-analysis', () => new ChartAnalysisPanel());
+    this.createPanel('india-trading-copilot', () => new IndiaTradingCopilotApp());
+    this.createPanel('stock-insight', () => new StockInsightPanel());
+    this.createPanel('candlestick-patterns', () => new CandlestickPatternPanel());
+    this.createPanel('paper-trading-journal', () => new PaperTradingPanel());
     const stockAnalysisPanel = this.createPanel('stock-analysis', () => new StockAnalysisPanel());
-    if (stockAnalysisPanel && !getSecretState('WORLDMONITOR_API_KEY').present) {
+    if (SITE_VARIANT !== 'finance' && stockAnalysisPanel && !getSecretState('WORLDMONITOR_API_KEY').present) {
       stockAnalysisPanel.showLocked([
-        'AI stock briefs with technical + news synthesis',
+        'India watchlist briefs with technical plus news synthesis',
         'Trend scoring from MA, MACD, RSI, and volume structure',
-        'Actionable watchlist monitoring for your premium workspace',
-      ]);
-    }
-    const stockBacktestPanel = this.createPanel('stock-backtest', () => new StockBacktestPanel());
-    if (stockBacktestPanel && !getSecretState('WORLDMONITOR_API_KEY').present) {
-      stockBacktestPanel.showLocked([
-        'Historical replay of premium stock-analysis signals',
-        'Win-rate, accuracy, and simulated-return metrics',
-        'Recent evaluation samples for your tracked symbols',
+        'Actionable monitoring for NSE and BSE trade candidates',
       ]);
     }
 
@@ -693,12 +761,6 @@ export class PanelLayoutManager implements AppModule {
 
     const _wmKeyPresent = getSecretState('WORLDMONITOR_API_KEY').present;
     const _lockPanels = this.ctx.isDesktopApp && !_wmKeyPresent;
-
-    this.lazyPanel('daily-market-brief', () =>
-      import('@/components/DailyMarketBriefPanel').then(m => new m.DailyMarketBriefPanel()),
-      undefined,
-      !_wmKeyPresent ? ['Pre-market watchlist priorities', 'Action plan for the session', 'Risk watch tied to current finance headlines'] : undefined,
-    );
 
     this.lazyPanel('forecast', () =>
       import('@/components/ForecastPanel').then(m => new m.ForecastPanel()),
@@ -883,7 +945,11 @@ export class PanelLayoutManager implements AppModule {
     } else {
       allOrder = [...defaultOrder];
 
-      if (SITE_VARIANT !== 'happy') {
+      if (SITE_VARIANT === 'finance') {
+        const financeTopStack = ['india-trading-copilot'];
+        const filtered = allOrder.filter((key) => !financeTopStack.includes(key));
+        allOrder = [...financeTopStack.filter((key) => filtered.includes(key) || defaultOrder.includes(key)), ...filtered];
+      } else if (SITE_VARIANT !== 'happy') {
         const liveNewsIdx = allOrder.indexOf('live-news');
         if (liveNewsIdx > 0) {
           allOrder.splice(liveNewsIdx, 1);

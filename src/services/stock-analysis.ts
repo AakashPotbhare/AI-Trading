@@ -1,4 +1,5 @@
-import { MARKET_SYMBOLS } from '@/config';
+import { MARKET_SYMBOLS, SITE_VARIANT } from '@/config';
+import { INDIA_DEFAULT_WATCHLIST } from '@/config/india-trading';
 import { getRpcBaseUrl } from '@/services/rpc-client';
 import {
   MarketServiceClient,
@@ -27,12 +28,15 @@ function isAnalyzableSymbol(symbol: string): boolean {
 
 export function getStockAnalysisTargets(limit = DEFAULT_LIMIT): StockAnalysisTarget[] {
   const customEntries = getMarketWatchlistEntries().filter((entry) => isAnalyzableSymbol(entry.symbol));
+  const financeDefaults = INDIA_DEFAULT_WATCHLIST.filter((entry) => isAnalyzableSymbol(entry.symbol));
   const baseEntries = customEntries.length > 0
     ? customEntries.map((entry) => ({
         symbol: entry.symbol,
         name: entry.name || entry.symbol,
         display: entry.display || entry.symbol,
       }))
+    : SITE_VARIANT === 'finance'
+      ? financeDefaults
     : MARKET_SYMBOLS.filter((entry) => isAnalyzableSymbol(entry.symbol));
 
   const seen = new Set<string>();

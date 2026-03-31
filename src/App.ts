@@ -42,7 +42,6 @@ import { PanelLayoutManager } from '@/app/panel-layout';
 import { DataLoaderManager } from '@/app/data-loader';
 import { EventHandlerManager } from '@/app/event-handlers';
 import { resolveUserRegion, resolvePreciseUserCoordinates, type PreciseCoordinates } from '@/utils/user-location';
-import { showProBanner } from '@/components/ProBanner';
 import {
   CorrelationEngine,
   militaryAdapter,
@@ -149,6 +148,51 @@ export class App {
     if (shouldPrimeAny(['markets', 'heatmap', 'commodities', 'crypto'])) {
       primeTask('markets', () => this.dataLoader.loadMarkets());
     }
+    if (SITE_VARIANT === 'finance' && shouldPrime('india-market-pulse')) {
+      primeTask('indiaMarketPulse', () => this.dataLoader.loadIndiaMarketPulse());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('india-trading-copilot')) {
+      primeTask('indiaTradingCopilot', () => this.dataLoader.loadIndiaTradingCopilot());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('india-market-calendar')) {
+      primeTask('indiaMarketCalendar', () => this.dataLoader.loadIndiaMarketCalendar());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('trading-preferences')) {
+      primeTask('tradingPreferences', () => this.dataLoader.loadTradingPreferences());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('risk-controls')) {
+      primeTask('riskControls', () => this.dataLoader.loadRiskControls());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('opportunity-priority')) {
+      primeTask('opportunityPriority', () => this.dataLoader.loadOpportunityPriority());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('market-regime')) {
+      primeTask('marketRegime', () => this.dataLoader.loadMarketRegime());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('watchlist-focus')) {
+      primeTask('watchlistFocus', () => this.dataLoader.loadWatchlistFocus());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('trade-alerts')) {
+      primeTask('tradeAlerts', () => this.dataLoader.loadTradeAlerts());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('sector-rotation')) {
+      primeTask('sectorRotation', () => this.dataLoader.loadSectorRotation());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('trade-journal')) {
+      primeTask('tradeJournal', () => this.dataLoader.loadTradeJournal());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('session-recap')) {
+      primeTask('sessionRecap', () => this.dataLoader.loadSessionRecap());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('intraday-opportunities')) {
+      primeTask('intradayOpportunities', () => this.dataLoader.loadIntradayOpportunities());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('portfolio-guidance')) {
+      primeTask('portfolioGuidance', () => this.dataLoader.loadPortfolioGuidance());
+    }
+    if (SITE_VARIANT === 'finance' && shouldPrime('trade-ideas')) {
+      primeTask('tradeIdeas', () => this.dataLoader.loadTradeIdeas());
+    }
     if (shouldPrime('polymarket')) {
       primeTask('predictions', () => this.dataLoader.loadPredictions());
     }
@@ -167,12 +211,6 @@ export class App {
     if (SITE_VARIANT === 'finance' && getSecretState('WORLDMONITOR_API_KEY').present) {
       if (shouldPrime('stock-analysis')) {
         primeTask('stockAnalysis', () => this.dataLoader.loadStockAnalysis());
-      }
-      if (shouldPrime('stock-backtest')) {
-        primeTask('stockBacktest', () => this.dataLoader.loadStockBacktest());
-      }
-      if (shouldPrime('daily-market-brief')) {
-        primeTask('dailyMarketBrief', () => this.dataLoader.loadDailyMarketBrief());
       }
     }
 
@@ -298,10 +336,53 @@ export class App {
           localStorage.setItem(TECH_INSIGHTS_MIGRATION_KEY, 'done');
         }
       }
+
+      if (currentVariant === 'finance') {
+        const FINANCE_COCKPIT_MIGRATION_KEY = 'worldmonitor-finance-cockpit-top-v3';
+        if (!localStorage.getItem(FINANCE_COCKPIT_MIGRATION_KEY)) {
+          const savedOrder = localStorage.getItem(PANEL_ORDER_KEY);
+          if (savedOrder) {
+            try {
+              const order: string[] = JSON.parse(savedOrder);
+              const nextOrder = ['india-trading-copilot', ...order.filter((key) => key === 'runtime-config')];
+              localStorage.setItem(PANEL_ORDER_KEY, JSON.stringify(nextOrder));
+              localStorage.removeItem(PANEL_ORDER_KEY + '-bottom');
+              localStorage.removeItem(PANEL_ORDER_KEY + '-bottom-set');
+              console.log('[App] Finance variant: Migrated trading cockpit panels to top');
+            } catch {
+              // Invalid saved order, will use defaults
+            }
+          }
+          localStorage.setItem(FINANCE_COCKPIT_MIGRATION_KEY, 'done');
+        }
+
+        const FINANCE_PANEL_SETTINGS_KEY = 'worldmonitor-finance-shell-only-v1';
+        if (!localStorage.getItem(FINANCE_PANEL_SETTINGS_KEY)) {
+          let didChange = false;
+          for (const [key, config] of Object.entries(panelSettings)) {
+            if (key === 'india-trading-copilot') {
+              if (!config.enabled) {
+                panelSettings[key] = { ...config, enabled: true };
+                didChange = true;
+              }
+              continue;
+            }
+            if (key === 'runtime-config') continue;
+            if (config.enabled) {
+              panelSettings[key] = { ...config, enabled: false };
+              didChange = true;
+            }
+          }
+          if (didChange) {
+            saveToStorage(STORAGE_KEYS.panels, panelSettings);
+          }
+          localStorage.setItem(FINANCE_PANEL_SETTINGS_KEY, 'done');
+        }
+      }
     }
 
     // One-time migration: prune removed panel keys from stored settings and order
-    const PANEL_PRUNE_KEY = 'worldmonitor-panel-prune-v1';
+    const PANEL_PRUNE_KEY = 'worldmonitor-panel-prune-v2';
     if (!localStorage.getItem(PANEL_PRUNE_KEY)) {
       const validKeys = new Set(Object.keys(DEFAULT_PANELS));
       let pruned = false;
@@ -560,8 +641,6 @@ export class App {
 
     // Phase 1: Layout (creates map + panels — they'll find hydrated data)
     this.panelLayout.init();
-    showProBanner(this.state.container);
-
     const mobileGeoCoords = await geoCoordsPromise;
     if (mobileGeoCoords && this.state.map) {
       this.state.map.setCenter(mobileGeoCoords.lat, mobileGeoCoords.lon, 6);
@@ -798,22 +877,100 @@ export class App {
 
     if (SITE_VARIANT === 'finance') {
       this.refreshScheduler.scheduleRefresh(
+        'india-trading-copilot',
+        () => this.dataLoader.loadIndiaTradingCopilot(),
+        30 * 1000,
+        () => this.isPanelNearViewport('india-trading-copilot'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'india-market-pulse',
+        () => this.dataLoader.loadIndiaMarketPulse(),
+        30 * 1000,
+        () => this.isPanelNearViewport('india-market-pulse'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'india-market-calendar',
+        () => this.dataLoader.loadIndiaMarketCalendar(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('india-market-calendar'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'trading-preferences',
+        () => this.dataLoader.loadTradingPreferences(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('trading-preferences'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'risk-controls',
+        () => this.dataLoader.loadRiskControls(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('risk-controls'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'opportunity-priority',
+        () => this.dataLoader.loadOpportunityPriority(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('opportunity-priority'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'market-regime',
+        () => this.dataLoader.loadMarketRegime(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('market-regime'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'watchlist-focus',
+        () => this.dataLoader.loadWatchlistFocus(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('watchlist-focus'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'trade-alerts',
+        () => this.dataLoader.loadTradeAlerts(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('trade-alerts'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'sector-rotation',
+        () => this.dataLoader.loadSectorRotation(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('sector-rotation'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'trade-journal',
+        () => this.dataLoader.loadTradeJournal(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('trade-journal'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'session-recap',
+        () => this.dataLoader.loadSessionRecap(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('session-recap'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'intraday-opportunities',
+        () => this.dataLoader.loadIntradayOpportunities(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('intraday-opportunities'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'portfolio-guidance',
+        () => this.dataLoader.loadPortfolioGuidance(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('portfolio-guidance'),
+      );
+      this.refreshScheduler.scheduleRefresh(
+        'trade-ideas',
+        () => this.dataLoader.loadTradeIdeas(),
+        5 * 60 * 1000,
+        () => this.isPanelNearViewport('trade-ideas'),
+      );
+      this.refreshScheduler.scheduleRefresh(
         'stock-analysis',
         () => this.dataLoader.loadStockAnalysis(),
         15 * 60 * 1000,
         () => getSecretState('WORLDMONITOR_API_KEY').present && this.isPanelNearViewport('stock-analysis'),
-      );
-      this.refreshScheduler.scheduleRefresh(
-        'daily-market-brief',
-        () => this.dataLoader.loadDailyMarketBrief(),
-        60 * 60 * 1000,
-        () => getSecretState('WORLDMONITOR_API_KEY').present && this.isPanelNearViewport('daily-market-brief'),
-      );
-      this.refreshScheduler.scheduleRefresh(
-        'stock-backtest',
-        () => this.dataLoader.loadStockBacktest(),
-        4 * 60 * 60 * 1000,
-        () => getSecretState('WORLDMONITOR_API_KEY').present && this.isPanelNearViewport('stock-backtest'),
       );
     }
 

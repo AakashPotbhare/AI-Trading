@@ -4,6 +4,7 @@ import type { MarketData, CryptoData } from '@/types';
 import { formatPrice, formatChange, getChangeClass, getHeatmapClass } from '@/utils';
 import { escapeHtml } from '@/utils/sanitize';
 import { miniSparkline } from '@/utils/sparkline';
+import { SITE_VARIANT } from '@/config';
 import {
   getMarketWatchlistEntries,
   parseMarketWatchlistInput,
@@ -59,7 +60,7 @@ export class MarketPanel extends Panel {
       <div style="padding:14px 16px 16px 16px">
         <div style="color:var(--text-dim);font-size:12px;line-height:1.4;margin-bottom:10px">
           Add extra tickers (comma or newline separated). Friendly labels supported: SYMBOL|Label.
-          Example: TSLA|Tesla, AAPL|Apple, ^GSPC|S&P 500
+          Example: ${SITE_VARIANT === 'finance' ? 'RELIANCE.NS|Reliance, HDFCBANK.NS|HDFC Bank, ^NSEI|Nifty 50' : 'TSLA|Tesla, AAPL|Apple, ^GSPC|S&P 500'}
           <br/>
           Tip: keep it under ~30 unless you enjoy scrolling.
         </div>

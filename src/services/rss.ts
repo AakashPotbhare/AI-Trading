@@ -260,9 +260,16 @@ export async function fetchFeed(feed: Feed): Promise<NewsItem[]> {
         const geoMatches = inferGeoHubsFromTitle(title);
         const topGeo = geoMatches[0];
 
+        const rawDesc = item.querySelector('description')?.textContent || '';
+        const description = rawDesc
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ')
+          .replace(/\s+/g, ' ').trim().slice(0, 600) || undefined;
+
         return {
           source: feed.name,
           title,
+          description,
           link,
           pubDate,
           isAlert,

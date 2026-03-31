@@ -90,6 +90,7 @@ export interface ThreatClassification {
 export interface NewsItem {
   source: string;
   title: string;
+  description?: string;
   link: string;
   pubDate: Date;
   isAlert: boolean;

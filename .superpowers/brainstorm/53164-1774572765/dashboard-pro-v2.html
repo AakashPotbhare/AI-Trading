@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IndiaTradeIQ — Professional</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080b10;
+  --s1:#0c1018;
+  --s2:#10141c;
+  --s3:#151a24;
+  --b1:#1c2332;
+  --b2:#242d3d;
+  --b3:#2d3a50;
+  --t1:#d1d9e6;
+  --t2:#8896a8;
+  --t3:#4f5e72;
+  --accent:#2563eb;
+  --up:#22c55e;
+  --up-dim:#16a34a22;
+  --dn:#ef4444;
+  --dn-dim:#dc262622;
+  --warn:#ca8a04;
+  --warn-dim:#92400e22;
+  --font-mono:'JetBrains Mono',monospace;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;display:flex;flex-direction:column}
+
+/* ── TOPBAR ── */
+.topbar{height:38px;background:var(--s1);border-bottom:1px solid var(--b1);display:flex;align-items:center;padding:0 20px;gap:0;flex-shrink:0}
+.logo{font-size:12px;font-weight:600;letter-spacing:.08em;color:#fff;margin-right:28px;flex-shrink:0;text-transform:uppercase}
+.logo span{color:var(--accent)}
+.ticker-strip{display:flex;flex:1;overflow:hidden}
+.tick{display:flex;align-items:center;gap:7px;padding:0 16px;border-right:1px solid var(--b1);flex-shrink:0}
+.tick-name{font-size:10px;font-weight:500;color:var(--t3);letter-spacing:.05em;text-transform:uppercase}
+.tick-val{font-size:11px;font-weight:500;font-family:var(--font-mono);color:var(--t1)}
+.tick-chg{font-size:10px;font-weight:600;font-family:var(--font-mono)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px;flex-shrink:0;padding-left:16px;border-left:1px solid var(--b1)}
+.mkt-live{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;letter-spacing:.05em;color:var(--up);text-transform:uppercase}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--up);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.time-label{font-size:11px;font-family:var(--font-mono);color:var(--t3)}
+.theme-btn{background:var(--s2);border:1px solid var(--b1);border-radius:4px;padding:3px 10px;font-size:10px;font-weight:600;color:var(--t2);cursor:pointer;letter-spacing:.04em;text-transform:uppercase;transition:all .15s}
+.theme-btn:hover{border-color:var(--b3);color:var(--t1)}
+
+/* ── PAGE SYSTEM ── */
+.pg{display:none;flex-direction:column;flex:1}
+.pg.active{display:flex}
+
+/* ── SHELL ── */
+.shell{display:flex;flex:1;overflow:hidden}
+
+/* ── SIDEBAR ── */
+.sidebar{width:200px;background:var(--s1);border-right:1px solid var(--b1);display:flex;flex-direction:column;flex-shrink:0;padding:12px 0}
+.nav-group{padding:0 8px;margin-bottom:4px}
+.nav-group-label{font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--t3);padding:8px 8px 4px}
+.nav-item{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:5px;cursor:pointer;transition:background .1s;margin-bottom:1px}
+.nav-item:hover{background:var(--s2)}
+.nav-item.active{background:rgba(37,99,235,.12)}
+.nav-item-left{display:flex;align-items:center;gap:8px}
+.nav-icon{width:14px;height:14px;opacity:.5;flex-shrink:0}
+.nav-item.active .nav-icon{opacity:1}
+.nav-label{font-size:12px;font-weight:500;color:var(--t2)}
+.nav-item.active .nav-label{color:var(--t1);font-weight:600}
+.nav-count{font-size:10px;font-family:var(--font-mono);background:var(--b1);color:var(--t2);border-radius:3px;padding:1px 5px}
+.nav-divider{height:1px;background:var(--b1);margin:6px 8px}
+.sidebar-bottom{margin-top:auto;padding:8px}
+.profile-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--b1);border-radius:6px}
+.profile-av{width:26px;height:26px;border-radius:4px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.profile-name{font-size:12px;font-weight:500;color:var(--t1)}
+.profile-sub{font-size:10px;color:var(--t3)}
+
+/* ── MAIN ── */
+.main{flex:1;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column}
+.page-bar{padding:16px 22px 0;display:flex;align-items:baseline;justify-content:space-between;flex-shrink:0}
+.page-title{font-size:14px;font-weight:600;color:var(--t1);letter-spacing:-.01em}
+.page-meta{font-size:11px;color:var(--t3);font-family:var(--font-mono)}
+.page-actions{display:flex;gap:8px}
+.btn{padding:5px 12px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--b2);background:var(--s2);color:var(--t2);transition:all .15s;text-transform:uppercase;letter-spacing:.04em}
+.btn:hover{border-color:var(--b3);color:var(--t1)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+
+/* ── CONTENT ── */
+.content{padding:14px 22px 24px;display:flex;flex-direction:column;gap:14px}
+
+/* ── STAT ROW ── */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat-card{background:var(--s1);border:1px solid var(--b1);border-radius:6px;padding:12px 14px;cursor:pointer;transition:border-color .15s}
+.stat-card:hover{border-color:var(--b3)}
+.stat-card-label{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--t3);margin-bottom:6px}
+.stat-card-value{font-size:20px;font-weight:600;font-family:var(--font-mono);color:var(--t1);letter-spacing:-.03em}
+.stat-card-sub{font-size:10px;font-family:var(--font-mono);color:var(--t3);margin-top:4px}
+.stat-card-sub .up,.stat-card-sub .dn{font-size:10px}
+
+/* ── SECTION HEADER ── */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sec-hdr-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--t3)}
+.sec-hdr-action{font-size:11px;color:var(--accent);cursor:pointer;font-weight:500}
+.sec-hdr-action:hover{text-decoration:underline}
+
+/* ── TWO COL ── */
+.two-col{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
+
+/* ── TRADE CARDS ── */
+.trade-cards{display:flex;flex-direction:column;gap:0;background:var(--s1);border:1px solid var(--b1);border-radius:6px;overflow:hidden}
+
+/* TABLE HEADER */
+.trade-table-hdr{display:grid;grid-template-columns:180px 60px 80px 1fr 90px;gap:0;padding:7px 14px;border-bottom:1px solid var(--b1);background:var(--s2)}
+.th{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--t3)}
+
+/* TRADE ROW */
+.trade-row{border-bottom:1px solid var(--b1);cursor:pointer;transition:background .1s}
+.trade-row:last-child{border-bottom:none}
+.trade-row:hover{background:var(--s2)}
+.trade-row.expanded{background:var(--s2);border-bottom:none}
+.trade-row-main{display:grid;grid-template-columns:180px 60px 80px 1fr 90px;gap:0;padding:10px 14px;align-items:center}
+
+/* CELLS */
+.cell-stock{}
+.stock-sym{font-size:13px;font-weight:600;color:var(--t1);font-family:var(--font-mono);letter-spacing:-.01em}
+.stock-sector{font-size:10px;color:var(--t3);margin-top:1px}
+
+.action-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:3px}
+.tag-buy{background:var(--up-dim);color:var(--up);border:1px solid #16a34a40}
+.tag-sell{background:var(--dn-dim);color:var(--dn);border:1px solid #dc262640}
+.tag-hold{background:rgba(37,99,235,.1);color:#60a5fa;border:1px solid rgba(37,99,235,.25)}
+
+.cell-pattern{font-size:11px;color:var(--t2)}
+.pattern-forming{color:var(--warn);font-size:10px;margin-top:2px;font-weight:500}
+
+.conf-cell{display:flex;align-items:center;gap:7px}
+.conf-track{flex:1;height:3px;background:var(--b1);border-radius:2px;overflow:hidden}
+.conf-fill{height:100%;border-radius:2px}
+.conf-num{font-size:11px;font-family:var(--font-mono);font-weight:600;color:var(--t2);min-width:30px;text-align:right}
+
+.cell-action{text-align:right;font-size:10px;color:var(--t3);letter-spacing:.03em}
+
+/* EXPAND TOGGLE */
+.expand-arrow{font-size:10px;color:var(--t3);transition:transform .2s}
+.trade-row.expanded .expand-arrow{transform:rotate(180deg)}
+
+/* ── EXPANDED PANEL ── */
+.exp-panel{display:none;border-top:1px solid var(--b1)}
+.trade-row.expanded .exp-panel{display:flex}
+.exp-left{width:55%;border-right:1px solid var(--b1);padding:0}
+.exp-right{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-height:380px}
+
+/* CHART AREA */
+.chart-area{background:#070b0f;height:100%;min-height:220px;position:relative}
+.chart-area svg{width:100%;height:100%}
+.chart-top-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--b1);background:var(--s1)}
+.chart-stock-label{font-size:11px;font-weight:600;font-family:var(--font-mono);color:var(--t1)}
+.chart-tf-row{display:flex;gap:1px}
+.tf-btn{font-size:9px;font-weight:600;padding:2px 7px;border-radius:2px;cursor:pointer;color:var(--t3);background:transparent;border:none;text-transform:uppercase;letter-spacing:.05em;transition:all .1s}
+.tf-btn.active,.tf-btn:hover{background:var(--b2);color:var(--t1)}
+
+/* RIGHT PANEL SECTIONS */
+.rp-section{}
+.rp-label{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--t3);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--b1)}
+
+/* VERDICT */
+.verdict-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.verd-item{padding:8px 10px;background:var(--bg);border:1px solid var(--b1);border-radius:4px}
+.verd-label{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--t3);margin-bottom:3px}
+.verd-val{font-size:13px;font-weight:600;font-family:var(--font-mono);color:var(--t1)}
+
+/* EXPLANATION */
+.explanation{font-size:12px;color:var(--t2);line-height:1.75;border-left:2px solid var(--b2);padding-left:10px}
+.explanation strong{color:var(--t1);font-weight:600}
+.hl-up{color:var(--up)}
+.hl-dn{color:var(--dn)}
+.hl-warn{color:var(--warn)}
+
+/* EVIDENCE */
+.evidence-table{display:flex;flex-direction:column;gap:6px}
+.ev-row{display:flex;align-items:flex-start;gap:10px}
+.ev-key{font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;min-width:90px;flex-shrink:0;padding-top:1px}
+.ev-val{font-size:12px;color:var(--t2);line-height:1.55}
+.ev-val strong{color:var(--t1)}
+
+/* INDICATORS */
+.ind-row{display:flex;flex-wrap:wrap;gap:5px}
+.ind-tag{font-size:10px;font-weight:500;padding:3px 8px;border-radius:3px;border:1px solid var(--b1);background:var(--bg);font-family:var(--font-mono)}
+.ind-up{color:var(--up);border-color:#16a34a30}
+.ind-dn{color:var(--dn);border-color:#dc262630}
+.ind-neu{color:var(--t3)}
+
+/* RIGHT COLUMN */
+.right-col{display:flex;flex-direction:column;gap:10px}
+
+/* SIGNALS */
+.signal-panel{background:var(--s1);border:1px solid var(--b1);border-radius:6px;overflow:hidden}
+.signal-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-bottom:1px solid var(--b1)}
+.signal-row:last-child{border-bottom:none}
+.sig-bar{width:2px;border-radius:1px;flex-shrink:0;align-self:stretch;min-height:32px}
+.sig-content{flex:1}
+.sig-title{font-size:12px;font-weight:500;color:var(--t1);line-height:1.4}
+.sig-impact{font-size:11px;color:var(--t3);margin-top:2px}
+.sig-badge{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 6px;border-radius:2px;flex-shrink:0;margin-top:2px;border:1px solid}
+.sig-risk{background:var(--dn-dim);color:var(--dn);border-color:#dc262640}
+.sig-bull{background:var(--up-dim);color:var(--up);border-color:#16a34a40}
+.sig-warn{background:var(--warn-dim);color:#fbbf24;border-color:#92400e50}
+.sig-info{background:rgba(37,99,235,.08);color:#60a5fa;border-color:rgba(37,99,235,.25)}
+
+/* PORTFOLIO */
+.port-panel{background:var(--s1);border:1px solid var(--b1);border-radius:6px;overflow:hidden}
+.port-row{display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 12px;border-bottom:1px solid var(--b1)}
+.port-row:last-child{border-bottom:none}
+.port-sym{font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)}
+.port-shares{font-size:10px;color:var(--t3);margin-top:1px}
+.port-val{font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1);text-align:right}
+.port-pnl{font-size:10px;font-family:var(--font-mono);text-align:right;margin-top:1px}
+
+/* ── STOCK MODAL ── */
+#stock-modal{position:fixed;top:38px;left:200px;right:0;bottom:0;z-index:500;display:none;flex-direction:column;background:var(--bg)}
+#stock-modal.open{display:flex}
+.modal-topbar{height:42px;background:var(--s1);border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:12px;padding:0 16px;flex-shrink:0}
+.modal-back{font-size:11px;font-weight:600;color:var(--accent);cursor:pointer;padding:4px 10px;border:1px solid rgba(37,99,235,.3);border-radius:4px;text-transform:uppercase;letter-spacing:.04em}
+.modal-back:hover{background:rgba(37,99,235,.1)}
+.modal-symbol{font-size:13px;font-weight:600;font-family:var(--font-mono);color:var(--t1)}
+.modal-exchange{font-size:10px;color:var(--t3);margin-left:2px}
+.modal-body{display:flex;flex:1;overflow:hidden}
+.modal-left{flex:0 0 60%;border-right:1px solid var(--b1);display:flex;flex-direction:column;overflow:hidden}
+.modal-right{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+
+/* ── SIGNAL EXPAND ── */
+.signal-row{cursor:pointer}
+.sig-chevron{font-size:10px;color:var(--t3);transition:transform .2s;margin-left:auto;padding-left:8px}
+.signal-row.open .sig-chevron{transform:rotate(180deg)}
+.sig-expanded{display:none;padding:8px 12px 10px 24px;border-top:1px solid var(--b1);font-size:11px;color:var(--t2);line-height:1.7}
+.signal-row.open .sig-expanded{display:block}
+.sig-exp-row{display:flex;gap:8px;margin-bottom:4px}
+.sig-exp-key{font-size:10px;font-weight:600;color:var(--t3);text-transform:uppercase;min-width:80px;flex-shrink:0}
+
+/* ── INTELLIGENCE ITEMS ── */
+.intel-item{display:flex;flex-direction:column;gap:3px}
+.intel-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--t2);display:flex;align-items:center}
+.intel-desc{font-size:11px;color:var(--t2);line-height:1.65}
+
+/* ── WATCHLIST CARDS ── */
+.wl-card{background:var(--s1);border:1px solid var(--b1);border-radius:6px;padding:12px 14px;cursor:pointer;transition:border-color .15s}
+.wl-card:hover{border-color:var(--b3)}
+
+/* ── FILTER CHIPS ── */
+.filter-chip{font-size:10px;font-weight:600;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid var(--b2);background:var(--s2);color:var(--t3);text-transform:uppercase;letter-spacing:.04em;transition:all .15s}
+.filter-chip:hover{border-color:var(--b3);color:var(--t2)}
+.filter-chip.active{background:rgba(37,99,235,.12);border-color:rgba(37,99,235,.3);color:#60a5fa}
+
+/* ── RISK CALCULATOR ── */
+.calc-field{display:flex;flex-direction:column;gap:5px}
+.calc-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--t3)}
+.calc-input{background:var(--s2);border:1px solid var(--b2);border-radius:4px;padding:6px 10px;font-size:13px;font-family:var(--font-mono);color:var(--t1);outline:none;transition:border-color .15s;width:100%}
+.calc-input:focus{border-color:var(--accent)}
+
+/* ── SETTINGS TOGGLE ── */
+.toggle-wrap{width:34px;height:20px;border-radius:10px;background:var(--b2);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.toggle-wrap.on{background:var(--accent)}
+.toggle-thumb{width:14px;height:14px;border-radius:50%;background:#fff;position:absolute;top:3px;left:3px;transition:left .2s}
+.toggle-wrap.on .toggle-thumb{left:17px}
+
+/* LIGHT MODE */
+body.light{
+  --bg:#f4f5f7;--s1:#ffffff;--s2:#f8f9fb;--s3:#f0f2f5;
+  --b1:#e2e6ec;--b2:#cdd3dc;--b3:#b5bfc9;
+  --t1:#0d1117;--t2:#4a5568;--t3:#8896a8;
+  --up-dim:#dcfce7;--dn-dim:#fee2e2;--warn-dim:#fef9c3;
+}
+body.light .chart-area{background:#fafbfd}
+body.light .topbar{background:#fff}
+body.light .sidebar{background:#fff}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">India<span>Trade</span>IQ</div>
+  <div class="ticker-strip">
+    <div class="tick"><span class="tick-name">Nifty 50</span><span class="tick-val">24,312.85</span><span class="tick-chg up">+1.24%</span></div>
+    <div class="tick"><span class="tick-name">Sensex</span><span class="tick-val">80,145.30</span><span class="tick-chg up">+0.91%</span></div>
+    <div class="tick"><span class="tick-name">Bank Nifty</span><span class="tick-val">51,203.40</span><span class="tick-chg up">+1.55%</span></div>
+    <div class="tick"><span class="tick-name">Nifty IT</span><span class="tick-val">38,420.10</span><span class="tick-chg dn">−0.43%</span></div>
+    <div class="tick"><span class="tick-name">USD/INR</span><span class="tick-val">83.42</span><span class="tick-chg dn">+0.28%</span></div>
+    <div class="tick"><span class="tick-name">Crude</span><span class="tick-val">84.20</span><span class="tick-chg up">+2.41%</span></div>
+  </div>
+  <div class="topbar-right">
+    <div class="mkt-live"><span class="live-dot"></span>Live</div>
+    <div class="time-label">10:42 IST</div>
+    <button class="theme-btn" onclick="document.body.classList.toggle('light')">Light / Dark</button>
+  </div>
+</div>
+
+<!-- SHELL -->
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="nav-group">
+      <div class="nav-group-label">Main</div>
+      <div class="nav-item active" data-page="overview" onclick="navigate('overview')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+          <span class="nav-label">Overview</span>
+        </div>
+      </div>
+      <div class="nav-item" data-page="trade-ideas" onclick="navigate('trade-ideas')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,12 5,6 9,9 13,3 15,5"/></svg>
+          <span class="nav-label">Trade Ideas</span>
+        </div>
+        <span class="nav-count">4</span>
+      </div>
+      <div class="nav-item" data-page="intelligence" onclick="navigate('intelligence')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><line x1="8" y1="4" x2="8" y2="8"/><line x1="8" y1="8" x2="11" y2="11"/></svg>
+          <span class="nav-label">Intelligence</span>
+        </div>
+        <span class="nav-count">2</span>
+      </div>
+    </div>
+    <div class="nav-divider"></div>
+    <div class="nav-group">
+      <div class="nav-group-label">My Trading</div>
+      <div class="nav-item" data-page="portfolio" onclick="navigate('portfolio')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1"/><line x1="5" y1="7" x2="11" y2="7"/><line x1="5" y1="10" x2="8" y2="10"/></svg>
+          <span class="nav-label">Portfolio</span>
+        </div>
+      </div>
+      <div class="nav-item" data-page="watchlist" onclick="navigate('watchlist')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="8,2 10,6 14,6.5 11,9.5 11.5,14 8,12 4.5,14 5,9.5 2,6.5 6,6"/></svg>
+          <span class="nav-label">Watchlist</span>
+        </div>
+      </div>
+      <div class="nav-item" data-page="journal" onclick="navigate('journal')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="1" width="10" height="14" rx="1"/><line x1="6" y1="5" x2="10" y2="5"/><line x1="6" y1="8" x2="10" y2="8"/><line x1="6" y1="11" x2="8" y2="11"/></svg>
+          <span class="nav-label">Journal</span>
+        </div>
+      </div>
+      <div class="nav-item" data-page="ipo" onclick="navigate('ipo')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="5" r="3"/><path d="M2,14 C2,11 4,10 8,10 C12,10 14,11 14,14"/></svg>
+          <span class="nav-label">IPO Tracker</span>
+        </div>
+      </div>
+      <div class="nav-item" data-page="fo" onclick="navigate('fo')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2,12 L6,7 L9,9 L14,3"/><line x1="11" y1="3" x2="14" y2="3"/><line x1="14" y1="3" x2="14" y2="6"/></svg>
+          <span class="nav-label">F&O Analysis</span>
+        </div>
+      </div>
+    </div>
+    <div class="nav-divider"></div>
+    <div class="nav-group">
+      <div class="nav-group-label">Tools</div>
+      <div class="nav-item" data-page="risk" onclick="navigate('risk')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="8" width="3" height="6" rx="1"/><rect x="6.5" y="5" width="3" height="9" rx="1"/><rect x="11" y="2" width="3" height="12" rx="1"/></svg>
+          <span class="nav-label">Risk Calculator</span>
+        </div>
+      </div>
+      <div class="nav-item" data-page="settings" onclick="navigate('settings')">
+        <div class="nav-item-left">
+          <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><line x1="8" y1="5" x2="8" y2="8"/><circle cx="8" cy="11" r=".5" fill="currentColor"/></svg>
+          <span class="nav-label">Settings</span>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="profile-row">
+        <div class="profile-av">S</div>
+        <div><div class="profile-name">Sahithi</div><div class="profile-sub">Pro · Upstox linked</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+  <!-- PAGE: OVERVIEW -->
+  <div id="pg-overview" class="pg active">
+    <div class="page-bar">
+      <div>
+        <div class="page-title">Overview</div>
+        <div class="page-meta">27 Mar 2026 · NSE/BSE · Market open</div>
+      </div>
+      <div class="page-actions">
+        <button class="btn">Refresh</button>
+        <button class="btn btn-primary">+ Add Stock</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- STAT ROW -->
+      <div class="stat-row">
+        <div class="stat-card" onclick="navigate('watchlist')">
+          <div class="stat-card-label">Nifty 50</div>
+          <div class="stat-card-value up">24,312</div>
+          <div class="stat-card-sub"><span class="up">+1.24%</span> &nbsp;·&nbsp; Today</div>
+        </div>
+        <div class="stat-card" onclick="navigate('portfolio')">
+          <div class="stat-card-label">Portfolio Value</div>
+          <div class="stat-card-value">₹4,28,500</div>
+          <div class="stat-card-sub"><span class="up">+₹5,240</span> &nbsp;·&nbsp; Today</div>
+        </div>
+        <div class="stat-card" onclick="navigate('trade-ideas')">
+          <div class="stat-card-label">Active Ideas</div>
+          <div class="stat-card-value" style="color:var(--accent)">4</div>
+          <div class="stat-card-sub">2 Buy &nbsp;·&nbsp; 1 Sell &nbsp;·&nbsp; 1 Hold</div>
+        </div>
+        <div class="stat-card" onclick="navigate('intelligence')">
+          <div class="stat-card-label">Global Risk</div>
+          <div class="stat-card-value" style="color:var(--warn)">Medium</div>
+          <div class="stat-card-sub"><span style="color:var(--warn)">2 signals</span> &nbsp;·&nbsp; India impact</div>
+        </div>
+      </div>
+
+      <!-- TWO COL -->
+      <div class="two-col">
+
+        <!-- TRADE IDEAS TABLE -->
+        <div>
+          <div class="sec-hdr">
+            <span class="sec-hdr-title">Trade Ideas</span>
+            <span class="sec-hdr-action" onclick="navigate('trade-ideas')">View all →</span>
+          </div>
+          <div class="trade-cards">
+            <div class="trade-table-hdr">
+              <div class="th">Stock</div>
+              <div class="th">Action</div>
+              <div class="th">Pattern</div>
+              <div class="th">Confidence</div>
+              <div class="th" style="text-align:right">Entry / SL</div>
+            </div>
+
+            <!-- ROW 1: RELIANCE -->
+            <div class="trade-row" onclick="openStock('reliance')">
+              <div class="trade-row-main">
+                <div class="cell-stock">
+                  <div class="stock-sym">RELIANCE</div>
+                  <div class="stock-sector">Energy · NSE</div>
+                </div>
+                <div><span class="action-tag tag-sell">Sell</span></div>
+                <div class="cell-pattern">
+                  <div>Head &amp; Shoulders</div>
+                  <div class="pattern-forming">Forming · Watch neckline</div>
+                </div>
+                <div class="conf-cell">
+                  <div class="conf-track"><div class="conf-fill" style="width:82%;background:var(--dn)"></div></div>
+                  <span class="conf-num" style="color:var(--dn)">82%</span>
+                  <span class="expand-arrow">▸</span>
+                </div>
+                <div class="cell-action">₹2,847 / SL ₹2,895</div>
+              </div>
+            </div>
+
+            <!-- ROW 2: HDFC BANK -->
+            <div class="trade-row" onclick="openStock('hdfc')">
+              <div class="trade-row-main">
+                <div class="cell-stock"><div class="stock-sym">HDFC BANK</div><div class="stock-sector">Banking · NSE</div></div>
+                <div><span class="action-tag tag-buy">Buy</span></div>
+                <div class="cell-pattern"><div>Double Bottom (W)</div><div class="pattern-forming" style="color:var(--up)">Confirmed · Breakout</div></div>
+                <div class="conf-cell">
+                  <div class="conf-track"><div class="conf-fill" style="width:81%;background:var(--up)"></div></div>
+                  <span class="conf-num" style="color:var(--up)">81%</span>
+                  <span class="expand-arrow">▸</span>
+                </div>
+                <div class="cell-action">₹1,645 / SL ₹1,580</div>
+              </div>
+            </div>
+
+            <!-- ROW 3: TCS -->
+            <div class="trade-row" onclick="openStock('tcs')">
+              <div class="trade-row-main">
+                <div class="cell-stock"><div class="stock-sym">TCS</div><div class="stock-sector">IT · NSE</div></div>
+                <div><span class="action-tag tag-hold">Hold</span></div>
+                <div class="cell-pattern"><div>Symmetrical Triangle</div><div class="pattern-forming" style="color:var(--accent)">Breakout imminent</div></div>
+                <div class="conf-cell">
+                  <div class="conf-track"><div class="conf-fill" style="width:65%;background:var(--accent)"></div></div>
+                  <span class="conf-num" style="color:var(--accent)">65%</span>
+                  <span class="expand-arrow">▸</span>
+                </div>
+                <div class="cell-action">Watch ₹3,920</div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div class="right-col">
+
+          <!-- SIGNALS -->
+          <div>
+            <div class="sec-hdr"><span class="sec-hdr-title">Global Signals · India Impact</span><span class="sec-hdr-action" onclick="navigate('intelligence')">Full view →</span></div>
+            <div class="signal-panel">
+
+              <!-- SIGNAL 1: FED -->
+              <div class="signal-row" onclick="toggleSignal(this)">
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px">
+                  <div class="sig-bar" style="background:var(--dn)"></div>
+                  <div class="sig-content">
+                    <div class="sig-title">Fed hawkish — March minutes</div>
+                    <div class="sig-impact">FII outflows likely · Nifty resistance at 24,400</div>
+                  </div>
+                  <span class="sig-badge sig-risk">Risk</span>
+                  <span class="sig-chevron">▾</span>
+                </div>
+                <div class="sig-expanded">
+                  <div class="sig-exp-row"><span class="sig-exp-key">FII Flow</span><span>Likely ₹800–1,200 Cr outflow next 2 sessions. Watch 24,400 — if Nifty fails there, short-term caution.</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Sectors Hit</span><span><span class="hl-dn">Nifty Banks</span> (rate-sensitive), <span class="hl-dn">Nifty IT</span> (dollar outflow pressure)</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Action</span><span>Avoid fresh longs in rate-sensitive stocks. Keep stop-losses tight on existing positions.</span></div>
+                </div>
+              </div>
+
+              <!-- SIGNAL 2: CRUDE -->
+              <div class="signal-row" onclick="toggleSignal(this)">
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px">
+                  <div class="sig-bar" style="background:var(--warn)"></div>
+                  <div class="sig-content">
+                    <div class="sig-title">Crude oil +2.4% on supply cuts</div>
+                    <div class="sig-impact">Energy positive · Aviation, Paints negative</div>
+                  </div>
+                  <span class="sig-badge sig-warn">Watch</span>
+                  <span class="sig-chevron">▾</span>
+                </div>
+                <div class="sig-expanded">
+                  <div class="sig-exp-row"><span class="sig-exp-key">Negative</span><span><span class="hl-dn">Aviation</span> (IndiGo, Air India — fuel costs rise), <span class="hl-dn">Paints</span> (Asian Paints, Berger — raw material cost)</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Positive</span><span><span class="hl-up">ONGC, Reliance</span> (upstream gains), <span class="hl-up">Oil India</span> (exploration revenue up)</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Action</span><span>Consider ONGC/OIL long. Avoid adding Aviation/Paints until crude stabilises.</span></div>
+                </div>
+              </div>
+
+              <!-- SIGNAL 3: CHINA PMI -->
+              <div class="signal-row" onclick="toggleSignal(this)">
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px">
+                  <div class="sig-bar" style="background:var(--up)"></div>
+                  <div class="sig-content">
+                    <div class="sig-title">China PMI contraction</div>
+                    <div class="sig-impact">India market share gain · Pharma, Chemicals</div>
+                  </div>
+                  <span class="sig-badge sig-bull">Bull</span>
+                  <span class="sig-chevron">▾</span>
+                </div>
+                <div class="sig-expanded">
+                  <div class="sig-exp-row"><span class="sig-exp-key">Pharma</span><span><span class="hl-up">Sun Pharma, Cipla</span> — export orders likely to shift from Chinese suppliers to Indian generics</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Chemicals</span><span><span class="hl-up">SRF, Aarti Industries</span> — specialty chemical exporters benefit from China capacity cuts</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Action</span><span>Bullish on pharma/specialty chemicals for next 2–4 weeks. Accumulate on dips.</span></div>
+                </div>
+              </div>
+
+              <!-- SIGNAL 4: USD/INR -->
+              <div class="signal-row" onclick="toggleSignal(this)">
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px">
+                  <div class="sig-bar" style="background:#2563eb"></div>
+                  <div class="sig-content">
+                    <div class="sig-title">USD/INR stable at 83.4</div>
+                    <div class="sig-impact">IT margins neutral · No FX headwind</div>
+                  </div>
+                  <span class="sig-badge sig-info">Info</span>
+                  <span class="sig-chevron">▾</span>
+                </div>
+                <div class="sig-expanded">
+                  <div class="sig-exp-row"><span class="sig-exp-key">IT Margins</span><span><span class="hl-up">TCS, Infosys</span> — USD/INR stability means no FX drag on margins this quarter. Neutral to slight positive.</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">FX Impact</span><span>83.4 is within RBI comfort zone. No material impact on import costs or export realisation.</span></div>
+                  <div class="sig-exp-row"><span class="sig-exp-key">Action</span><span>No action needed. Monitor if USD/INR moves past 84.2 — that triggers IT margin re-rating.</span></div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- PORTFOLIO -->
+          <div>
+            <div class="sec-hdr"><span class="sec-hdr-title">Portfolio</span><span class="sec-hdr-action" onclick="navigate('portfolio')">Manage →</span></div>
+            <div class="port-panel">
+              <div class="port-row"><div><div class="port-sym">RELIANCE</div><div class="port-shares">50 shares</div></div><div><div class="port-val">₹1,42,350</div><div class="port-pnl up">+₹3,100  +2.2%</div></div></div>
+              <div class="port-row"><div><div class="port-sym">HDFC BANK</div><div class="port-shares">80 shares</div></div><div><div class="port-val">₹1,31,600</div><div class="port-pnl up">+₹2,400  +1.9%</div></div></div>
+              <div class="port-row"><div><div class="port-sym">TCS</div><div class="port-shares">20 shares</div></div><div><div class="port-val">₹78,400</div><div class="port-pnl dn">−₹260  −0.3%</div></div></div>
+              <div class="port-row"><div><div class="port-sym">WIPRO</div><div class="port-shares">140 shares</div></div><div><div class="port-val">₹75,600</div><div class="port-pnl dn">−₹560  −0.7%</div></div></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- END PAGE: OVERVIEW -->
+
+  <!-- PAGE: TRADE IDEAS -->
+  <div id="pg-trade-ideas" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Trade Ideas</div><div class="page-meta">4 active ideas · 27 Mar 2026</div></div>
+      <div class="page-actions"><button class="btn btn-primary">+ New Idea</button></div>
+    </div>
+    <div class="content">
+      <div style="display:flex;gap:6px;margin-bottom:2px">
+        <span class="filter-chip active" onclick="filterIdeas('all',this)">All (4)</span>
+        <span class="filter-chip" onclick="filterIdeas('buy',this)">Buy (2)</span>
+        <span class="filter-chip" onclick="filterIdeas('sell',this)">Sell (1)</span>
+        <span class="filter-chip" onclick="filterIdeas('hold',this)">Hold (1)</span>
+      </div>
+      <div class="trade-cards">
+        <div class="trade-table-hdr">
+          <div class="th">Stock</div><div class="th">Action</div><div class="th">Pattern</div><div class="th">Confidence</div><div class="th" style="text-align:right">Entry / SL</div>
+        </div>
+        <div class="trade-row idea-row" data-type="sell" onclick="openStock('reliance')">
+          <div class="trade-row-main">
+            <div class="cell-stock"><div class="stock-sym">RELIANCE</div><div class="stock-sector">Energy · NSE</div></div>
+            <div><span class="action-tag tag-sell">Sell</span></div>
+            <div class="cell-pattern"><div>Head &amp; Shoulders</div><div class="pattern-forming">Forming · Watch neckline</div></div>
+            <div class="conf-cell"><div class="conf-track"><div class="conf-fill" style="width:82%;background:var(--dn)"></div></div><span class="conf-num" style="color:var(--dn)">82%</span><span class="expand-arrow">▸</span></div>
+            <div class="cell-action">₹2,847 / SL ₹2,895</div>
+          </div>
+        </div>
+        <div class="trade-row idea-row" data-type="buy" onclick="openStock('hdfc')">
+          <div class="trade-row-main">
+            <div class="cell-stock"><div class="stock-sym">HDFC BANK</div><div class="stock-sector">Banking · NSE</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div class="cell-pattern"><div>Double Bottom (W)</div><div class="pattern-forming" style="color:var(--up)">Confirmed · Breakout</div></div>
+            <div class="conf-cell"><div class="conf-track"><div class="conf-fill" style="width:81%;background:var(--up)"></div></div><span class="conf-num" style="color:var(--up)">81%</span><span class="expand-arrow">▸</span></div>
+            <div class="cell-action">₹1,645 / SL ₹1,580</div>
+          </div>
+        </div>
+        <div class="trade-row idea-row" data-type="hold" onclick="openStock('tcs')">
+          <div class="trade-row-main">
+            <div class="cell-stock"><div class="stock-sym">TCS</div><div class="stock-sector">IT · NSE</div></div>
+            <div><span class="action-tag tag-hold">Hold</span></div>
+            <div class="cell-pattern"><div>Symmetrical Triangle</div><div class="pattern-forming" style="color:var(--accent)">Breakout imminent</div></div>
+            <div class="conf-cell"><div class="conf-track"><div class="conf-fill" style="width:65%;background:var(--accent)"></div></div><span class="conf-num" style="color:var(--accent)">65%</span><span class="expand-arrow">▸</span></div>
+            <div class="cell-action">Watch ₹3,920</div>
+          </div>
+        </div>
+        <div class="trade-row idea-row" data-type="buy" onclick="openStock('wipro')">
+          <div class="trade-row-main">
+            <div class="cell-stock"><div class="stock-sym">WIPRO</div><div class="stock-sector">IT · NSE</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div class="cell-pattern"><div>Ascending Channel</div><div class="pattern-forming" style="color:var(--up)">Holding support</div></div>
+            <div class="conf-cell"><div class="conf-track"><div class="conf-fill" style="width:71%;background:var(--up)"></div></div><span class="conf-num" style="color:var(--up)">71%</span><span class="expand-arrow">▸</span></div>
+            <div class="cell-action">₹462 / SL ₹445</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: INTELLIGENCE -->
+  <div id="pg-intelligence" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Intelligence</div><div class="page-meta">Global macro · FII/DII · Sectors · Sentiment · 27 Mar 2026</div></div>
+      <div class="page-actions"><span style="font-size:10px;color:var(--up);font-weight:600;display:flex;align-items:center;gap:4px"><span class="live-dot"></span>Live feed</span></div>
+    </div>
+    <div class="content">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+
+        <!-- GLOBAL MACRO -->
+        <div class="signal-panel">
+          <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)">
+            <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">Global Macro</div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+            <div class="intel-item">
+              <div class="intel-label">Fed Policy <span class="sig-badge sig-risk" style="margin-left:6px">Hawkish</span></div>
+              <div class="intel-desc">March FOMC minutes show 2 cuts expected in 2026 vs 3 priced in. Rate-sensitive assets under pressure. FII outflows of ₹800–1,200 Cr expected in next 2 sessions.</div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label">Crude Oil <span class="sig-badge sig-warn" style="margin-left:6px">Watch</span></div>
+              <div class="intel-desc">Brent at $84.20, up 2.4% on OPEC+ supply cut extension. Positive for ONGC/OIL India. Margin headwind for Aviation (IndiGo), Paints (Asian Paints, Berger).</div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label">US Markets <span class="sig-badge sig-info" style="margin-left:6px">Neutral</span></div>
+              <div class="intel-desc">S&P 500 flat at 5,218. Nasdaq down 0.3% on tech rotation. ADR premium on Indian IT stocks compressing — watch for NSE gap-down at open.</div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label">China PMI <span class="sig-badge sig-bull" style="margin-left:6px">Bull for India</span></div>
+              <div class="intel-desc">China manufacturing PMI at 49.1 (contraction). India gaining export order share in Pharma APIs and specialty chemicals. Watch Sun Pharma, SRF, Aarti Industries.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FII/DII DATA -->
+        <div class="signal-panel">
+          <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)">
+            <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">FII / DII Flow — Today</div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:4px">
+              <div class="verd-item"><div class="verd-label">FII Net</div><div class="verd-val dn" style="font-size:15px">−₹842 Cr</div></div>
+              <div class="verd-item"><div class="verd-label">DII Net</div><div class="verd-val up" style="font-size:15px">+₹1,240 Cr</div></div>
+              <div class="verd-item"><div class="verd-label">Net Market</div><div class="verd-val up" style="font-size:15px">+₹398 Cr</div></div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label">FII Selling in</div>
+              <div class="intel-desc"><span class="hl-dn">Banks (−₹420 Cr)</span>, <span class="hl-dn">IT (−₹280 Cr)</span>, <span class="hl-dn">Auto (−₹142 Cr)</span> — consistent with Fed hawkish signal</div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label">DII Buying in</div>
+              <div class="intel-desc"><span class="hl-up">PSU Banks (+₹480 Cr)</span>, <span class="hl-up">Pharma (+₹360 Cr)</span>, <span class="hl-up">Infrastructure (+₹400 Cr)</span></div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label">Interpretation</div>
+              <div class="intel-desc">DII absorption is cushioning FII exit. Market not in free-fall. Pharma + PSU Banks are the current DII favorites — align longs accordingly.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTOR ROTATION -->
+        <div class="signal-panel">
+          <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)">
+            <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">Sector Rotation</div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)">
+              <span style="font-size:11px;color:var(--t2);width:120px">Pharma</span>
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;margin:0 10px"><div style="width:82%;height:100%;background:var(--up);border-radius:2px"></div></div>
+              <span class="up" style="font-size:11px;font-family:var(--font-mono);width:50px;text-align:right">+2.1%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)">
+              <span style="font-size:11px;color:var(--t2);width:120px">PSU Banks</span>
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;margin:0 10px"><div style="width:74%;height:100%;background:var(--up);border-radius:2px"></div></div>
+              <span class="up" style="font-size:11px;font-family:var(--font-mono);width:50px;text-align:right">+1.8%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)">
+              <span style="font-size:11px;color:var(--t2);width:120px">Energy / Oil</span>
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;margin:0 10px"><div style="width:68%;height:100%;background:var(--up);border-radius:2px"></div></div>
+              <span class="up" style="font-size:11px;font-family:var(--font-mono);width:50px;text-align:right">+1.6%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)">
+              <span style="font-size:11px;color:var(--t2);width:120px">Pvt Banks</span>
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;margin:0 10px"><div style="width:40%;height:100%;background:var(--warn);border-radius:2px"></div></div>
+              <span style="font-size:11px;font-family:var(--font-mono);color:var(--warn);width:50px;text-align:right">+0.3%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--b1)">
+              <span style="font-size:11px;color:var(--t2);width:120px">Nifty IT</span>
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;margin:0 10px"><div style="width:30%;height:100%;background:var(--dn);border-radius:2px"></div></div>
+              <span class="dn" style="font-size:11px;font-family:var(--font-mono);width:50px;text-align:right">−0.4%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0">
+              <span style="font-size:11px;color:var(--t2);width:120px">Paints / Aviation</span>
+              <div style="flex:1;height:4px;background:var(--b1);border-radius:2px;margin:0 10px"><div style="width:45%;height:100%;background:var(--dn);border-radius:2px"></div></div>
+              <span class="dn" style="font-size:11px;font-family:var(--font-mono);width:50px;text-align:right">−1.2%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- NEWS SENTIMENT -->
+        <div class="signal-panel">
+          <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)">
+            <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">News Sentiment</div>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+            <div class="intel-item">
+              <div class="intel-label" style="color:var(--up)">▲ Bullish Headlines</div>
+              <div class="intel-desc">• RBI holds rates — supports credit growth<br>• India GDP forecast revised up to 7.2% by IMF<br>• PLI scheme disbursement ₹8,400 Cr for Electronics</div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label" style="color:var(--dn)">▼ Bearish Headlines</div>
+              <div class="intel-desc">• Fed March minutes signal slower rate cuts<br>• Crude above $84 — import bill pressure<br>• Rupee slipped to 83.42 vs USD</div>
+            </div>
+            <div class="intel-item">
+              <div class="intel-label" style="color:var(--warn)">◆ Watch List</div>
+              <div class="intel-desc">• TCS, Infosys Q4 results next week — IT sector catalyst<br>• SEBI tightening F&O lot sizes — may dampen retail volumes<br>• Monsoon forecast due in 2 weeks</div>
+            </div>
+            <div style="margin-top:4px;padding:8px 10px;background:var(--b1);border-radius:4px;display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.06em">Overall Sentiment</span>
+              <span style="font-size:13px;font-weight:700;color:var(--warn)">Cautiously Bullish</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: PORTFOLIO -->
+  <div id="pg-portfolio" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Portfolio</div><div class="page-meta">4 holdings · Upstox linked</div></div>
+      <div class="page-actions"><button class="btn">Export</button><button class="btn btn-primary">+ Add Position</button></div>
+    </div>
+    <div class="content">
+      <div class="stat-row" style="margin-bottom:4px">
+        <div class="stat-card"><div class="stat-card-label">Total Value</div><div class="stat-card-value">₹4,27,950</div><div class="stat-card-sub"><span class="up">+₹4,690</span> &nbsp;·&nbsp; Today</div></div>
+        <div class="stat-card"><div class="stat-card-label">Today's P&amp;L</div><div class="stat-card-value up">+₹4,690</div><div class="stat-card-sub"><span class="up">+1.11%</span> &nbsp;·&nbsp; Day change</div></div>
+        <div class="stat-card"><div class="stat-card-label">Invested</div><div class="stat-card-value">₹3,98,200</div><div class="stat-card-sub"><span class="up">+₹29,750</span> &nbsp;·&nbsp; Total P&amp;L</div></div>
+        <div class="stat-card"><div class="stat-card-label">Returns</div><div class="stat-card-value up">+7.47%</div><div class="stat-card-sub">Since inception</div></div>
+      </div>
+      <div class="trade-cards">
+        <div class="trade-table-hdr" style="grid-template-columns:160px 60px 90px 90px 80px 80px 80px">
+          <div class="th">Symbol</div><div class="th">Qty</div><div class="th">Avg Price</div><div class="th">Current</div><div class="th">Value</div><div class="th">P&amp;L</div><div class="th">P&amp;L %</div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:160px 60px 90px 90px 80px 80px 80px">
+            <div class="cell-stock"><div class="stock-sym">RELIANCE</div><div class="stock-sector">Energy · NSE</div></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">50</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹2,787</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹2,847</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹1,42,350</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹3,000</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+2.15%</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:160px 60px 90px 90px 80px 80px 80px">
+            <div class="cell-stock"><div class="stock-sym">HDFC BANK</div><div class="stock-sector">Banking · NSE</div></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">80</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,615</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹1,645</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹1,31,600</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹2,400</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+1.86%</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:160px 60px 90px 90px 80px 80px 80px">
+            <div class="cell-stock"><div class="stock-sym">TCS</div><div class="stock-sector">IT · NSE</div></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">20</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹3,933</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹3,920</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹78,400</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="dn">−₹260</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="dn">−0.33%</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default;border-bottom:none">
+          <div class="trade-row-main" style="grid-template-columns:160px 60px 90px 90px 80px 80px 80px">
+            <div class="cell-stock"><div class="stock-sym">WIPRO</div><div class="stock-sector">IT · NSE</div></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">140</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹466</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹540</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t1)">₹75,600</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹10,360</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+15.9%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: WATCHLIST -->
+  <div id="pg-watchlist" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Watchlist</div><div class="page-meta">Nifty 50 · 12 stocks</div></div>
+      <div class="page-actions">
+        <input id="wl-search" type="text" placeholder="Search symbol..." oninput="filterWatchlist(this.value)" style="background:var(--s2);border:1px solid var(--b2);border-radius:4px;padding:4px 10px;font-size:11px;color:var(--t1);outline:none;width:160px">
+        <button class="btn btn-primary">+ Add</button>
+      </div>
+    </div>
+    <div class="content">
+      <div id="wl-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px">
+
+        <div class="wl-card" data-sym="NIFTY 50" onclick="navigate('overview')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">NIFTY 50</div><div style="font-size:10px;color:var(--t3)">Index</div></div>
+            <span class="action-tag tag-buy" style="font-size:8px">+1.24%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">24,312</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,25 15,20 30,22 45,15 60,12 75,8 100,5" fill="none" stroke="#22c55e" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="RELIANCE" onclick="openStock('reliance')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">RELIANCE</div><div style="font-size:10px;color:var(--t3)">Energy · NSE</div></div>
+            <span class="action-tag tag-sell" style="font-size:8px">−0.8%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹2,847</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,8 20,10 40,7 55,12 70,15 85,18 100,22" fill="none" stroke="#ef4444" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="HDFC BANK" onclick="openStock('hdfc')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">HDFC BANK</div><div style="font-size:10px;color:var(--t3)">Banking · NSE</div></div>
+            <span class="action-tag tag-buy" style="font-size:8px">+1.9%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹1,645</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,28 20,24 40,26 55,20 70,14 85,9 100,5" fill="none" stroke="#22c55e" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="TCS" onclick="openStock('tcs')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">TCS</div><div style="font-size:10px;color:var(--t3)">IT · NSE</div></div>
+            <span class="action-tag tag-hold" style="font-size:8px">−0.3%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹3,920</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,12 20,10 35,14 50,11 65,13 80,11 100,14" fill="none" stroke="#60a5fa" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="INFOSYS">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">INFOSYS</div><div style="font-size:10px;color:var(--t3)">IT · NSE</div></div>
+            <span class="action-tag tag-sell" style="font-size:8px">−0.6%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹1,482</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,10 20,12 40,10 60,14 80,16 100,18" fill="none" stroke="#ef4444" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="WIPRO" onclick="openStock('wipro')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">WIPRO</div><div style="font-size:10px;color:var(--t3)">IT · NSE</div></div>
+            <span class="action-tag tag-sell" style="font-size:8px">−0.7%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹540</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,8 25,10 50,12 75,14 100,16" fill="none" stroke="#ef4444" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="ICICI BANK">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">ICICI BANK</div><div style="font-size:10px;color:var(--t3)">Banking · NSE</div></div>
+            <span class="action-tag tag-buy" style="font-size:8px">+1.2%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹1,218</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,22 25,18 50,14 75,10 100,6" fill="none" stroke="#22c55e" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="BAJFINANCE">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">BAJFINANCE</div><div style="font-size:10px;color:var(--t3)">NBFC · NSE</div></div>
+            <span class="action-tag tag-buy" style="font-size:8px">+0.9%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹7,124</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,20 30,16 55,18 70,12 85,8 100,5" fill="none" stroke="#22c55e" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="ONGC">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">ONGC</div><div style="font-size:10px;color:var(--t3)">Oil &amp; Gas · NSE</div></div>
+            <span class="action-tag tag-buy" style="font-size:8px">+3.1%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹284</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,26 20,22 40,18 60,12 80,7 100,4" fill="none" stroke="#22c55e" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="SUNPHARMA">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">SUNPHARMA</div><div style="font-size:10px;color:var(--t3)">Pharma · NSE</div></div>
+            <span class="action-tag tag-buy" style="font-size:8px">+1.7%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹1,640</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,24 25,20 50,16 75,10 100,6" fill="none" stroke="#22c55e" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="MARUTI">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">MARUTI</div><div style="font-size:10px;color:var(--t3)">Auto · NSE</div></div>
+            <span class="action-tag tag-hold" style="font-size:8px">+0.2%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹12,480</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,14 25,12 50,15 75,13 100,12" fill="none" stroke="#60a5fa" stroke-width="1.5"/></svg>
+        </div>
+
+        <div class="wl-card" data-sym="ASIANPAINT">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
+            <div><div style="font-size:12px;font-weight:600;font-family:var(--font-mono);color:var(--t1)">ASIANPAINT</div><div style="font-size:10px;color:var(--t3)">Paint · NSE</div></div>
+            <span class="action-tag tag-sell" style="font-size:8px">−1.4%</span>
+          </div>
+          <div style="font-size:18px;font-weight:600;font-family:var(--font-mono);color:var(--t1);margin-bottom:6px">₹2,840</div>
+          <svg viewBox="0 0 100 30" style="width:100%;height:30px"><polyline points="0,6 25,8 50,12 75,18 100,24" fill="none" stroke="#ef4444" stroke-width="1.5"/></svg>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: JOURNAL -->
+  <div id="pg-journal" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Trade Journal</div><div class="page-meta">8 trades · Win rate 62.5%</div></div>
+      <div class="page-actions">
+        <select onchange="this.blur()" style="background:var(--s2);border:1px solid var(--b2);border-radius:4px;padding:4px 10px;font-size:11px;color:var(--t1);outline:none">
+          <option>All Trades</option><option>Winners</option><option>Losers</option>
+        </select>
+        <button class="btn btn-primary">+ Log Trade</button>
+      </div>
+    </div>
+    <div class="content">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:4px">
+        <div class="stat-card"><div class="stat-card-label">Total Trades</div><div class="stat-card-value">8</div><div class="stat-card-sub">Last 30 days</div></div>
+        <div class="stat-card"><div class="stat-card-label">Win Rate</div><div class="stat-card-value up">62.5%</div><div class="stat-card-sub">5W · 3L</div></div>
+        <div class="stat-card"><div class="stat-card-label">Net P&amp;L</div><div class="stat-card-value up">+₹18,420</div><div class="stat-card-sub"><span class="up">Winners +₹26,840</span></div></div>
+        <div class="stat-card"><div class="stat-card-label">Avg R:R</div><div class="stat-card-value" style="color:var(--accent)">1 : 2.8</div><div class="stat-card-sub">Target: 1:3</div></div>
+      </div>
+      <div class="trade-cards">
+        <div class="trade-table-hdr" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+          <div class="th">Date</div><div class="th">Symbol</div><div class="th">Type</div><div class="th">Entry</div><div class="th">Exit</div><div class="th">P&amp;L</div><div class="th">Status</div><div class="th">Notes</div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">24 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">HDFC BANK</div><div class="stock-sector">Banking</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,598</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,645</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹3,760</div>
+            <div><span class="action-tag" style="background:var(--up-dim);color:var(--up);border:1px solid #16a34a40;font-size:9px">Winner</span></div>
+            <div style="font-size:11px;color:var(--t3)">Double bottom confirmed. Exited at R2.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">21 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">RELIANCE</div><div class="stock-sector">Energy</div></div>
+            <div><span class="action-tag tag-sell">Sell</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹2,860</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹2,790</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹7,000</div>
+            <div><span class="action-tag" style="background:var(--up-dim);color:var(--up);border:1px solid #16a34a40;font-size:9px">Winner</span></div>
+            <div style="font-size:11px;color:var(--t3)">H&amp;S neckline break. Held 3 days.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">18 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">WIPRO</div><div class="stock-sector">IT</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹488</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹472</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="dn">−₹2,400</div>
+            <div><span class="action-tag" style="background:var(--dn-dim);color:var(--dn);border:1px solid #dc262640;font-size:9px">Loser</span></div>
+            <div style="font-size:11px;color:var(--t3)">Stop hit. IT sector weakness.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">15 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">SUNPHARMA</div><div class="stock-sector">Pharma</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,580</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,640</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹6,000</div>
+            <div><span class="action-tag" style="background:var(--up-dim);color:var(--up);border:1px solid #16a34a40;font-size:9px">Winner</span></div>
+            <div style="font-size:11px;color:var(--t3)">China PMI signal. Breakout play.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">12 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">BAJFINANCE</div><div class="stock-sector">NBFC</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹7,040</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹6,980</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="dn">−₹1,800</div>
+            <div><span class="action-tag" style="background:var(--dn-dim);color:var(--dn);border:1px solid #dc262640;font-size:9px">Loser</span></div>
+            <div style="font-size:11px;color:var(--t3)">Entered too early. Rate concern.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">9 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">ONGC</div><div class="stock-sector">Oil &amp; Gas</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹264</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹284</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹5,000</div>
+            <div><span class="action-tag" style="background:var(--up-dim);color:var(--up);border:1px solid #16a34a40;font-size:9px">Winner</span></div>
+            <div style="font-size:11px;color:var(--t3)">Crude surge. Held 6 days.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">6 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">ICICI BANK</div><div class="stock-sector">Banking</div></div>
+            <div><span class="action-tag tag-buy">Buy</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,180</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹1,218</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="up">+₹5,080</div>
+            <div><span class="action-tag" style="background:var(--up-dim);color:var(--up);border:1px solid #16a34a40;font-size:9px">Winner</span></div>
+            <div style="font-size:11px;color:var(--t3)">DII buying signal. Bank Nifty trend.</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default;border-bottom:none">
+          <div class="trade-row-main" style="grid-template-columns:80px 120px 55px 80px 80px 90px 80px 1fr">
+            <div style="font-size:11px;color:var(--t3);font-family:var(--font-mono)">2 Mar</div>
+            <div class="cell-stock" style="gap:0"><div class="stock-sym" style="font-size:12px">ASIANPAINT</div><div class="stock-sector">Paint</div></div>
+            <div><span class="action-tag tag-sell">Sell</span></div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹2,920</div>
+            <div style="font-size:12px;font-family:var(--font-mono);color:var(--t2)">₹2,918</div>
+            <div style="font-size:12px;font-family:var(--font-mono)" class="dn">−₹1,220</div>
+            <div><span class="action-tag" style="background:var(--dn-dim);color:var(--dn);border:1px solid #dc262640;font-size:9px">Loser</span></div>
+            <div style="font-size:11px;color:var(--t3)">Crude dipped, trade reversed.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: IPO -->
+  <div id="pg-ipo" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">IPO Tracker</div><div class="page-meta">3 IPOs tracked · 27 Mar 2026</div></div>
+      <div class="page-actions"><button class="btn btn-primary">Set Alert</button></div>
+    </div>
+    <div class="content">
+      <div class="sec-hdr"><span class="sec-hdr-title">Open Now</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+        <div class="signal-panel" style="border-left:3px solid var(--up)">
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <div style="font-size:14px;font-weight:700;color:var(--t1);font-family:var(--font-mono)">Ola Electric 2.0</div>
+                <div style="font-size:10px;color:var(--t3);margin-top:2px">EV · BSE/NSE · SME</div>
+              </div>
+              <span class="sig-badge sig-bull">Open</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div class="verd-item"><div class="verd-label">Price Band</div><div class="verd-val" style="font-size:13px">₹72–76</div></div>
+              <div class="verd-item"><div class="verd-label">GMP</div><div class="verd-val up" style="font-size:13px">+₹18</div></div>
+              <div class="verd-item"><div class="verd-label">Issue Size</div><div class="verd-val" style="font-size:13px">₹2,800 Cr</div></div>
+              <div class="verd-item"><div class="verd-label">Lot Size</div><div class="verd-val" style="font-size:13px">195 shares</div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-bottom:4px">
+                <span>Subscription</span><span class="up" style="font-weight:600">4.2× overall</span>
+              </div>
+              <div style="height:5px;background:var(--b1);border-radius:3px"><div style="width:84%;height:100%;background:var(--up);border-radius:3px"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-top:4px"><span>QIB 6.1×</span><span>HNI 3.8×</span><span>Retail 2.4×</span></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);padding-top:6px;border-top:1px solid var(--b1)">
+              <span>Open: 25 Mar</span><span>Close: <strong style="color:var(--warn)">28 Mar (Today)</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="signal-panel" style="border-left:3px solid var(--accent)">
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <div style="font-size:14px;font-weight:700;color:var(--t1);font-family:var(--font-mono)">Meesho</div>
+                <div style="font-size:10px;color:var(--t3);margin-top:2px">E-Commerce · BSE/NSE · Main</div>
+              </div>
+              <span class="sig-badge sig-info">Upcoming</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div class="verd-item"><div class="verd-label">Price Band</div><div class="verd-val" style="font-size:13px">₹480–510</div></div>
+              <div class="verd-item"><div class="verd-label">GMP</div><div class="verd-val up" style="font-size:13px">+₹62</div></div>
+              <div class="verd-item"><div class="verd-label">Issue Size</div><div class="verd-val" style="font-size:13px">₹5,200 Cr</div></div>
+              <div class="verd-item"><div class="verd-label">Lot Size</div><div class="verd-val" style="font-size:13px">29 shares</div></div>
+            </div>
+            <div class="explanation" style="font-size:11px">Profitability turned positive Q3 FY26. Strong Tier-2/3 user base. Competitive moat from low-cost supply chain. High GMP signals strong demand.</div>
+            <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);padding-top:6px;border-top:1px solid var(--b1)">
+              <span>Open: 2 Apr</span><span>Close: 4 Apr</span><span>Allotment: 7 Apr</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="signal-panel" style="border-left:3px solid var(--t3)">
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <div style="font-size:14px;font-weight:700;color:var(--t1);font-family:var(--font-mono)">NTPC Green</div>
+                <div style="font-size:10px;color:var(--t3);margin-top:2px">Renewable Energy · NSE</div>
+              </div>
+              <span class="sig-badge" style="background:rgba(100,116,139,.15);color:var(--t3);border-color:var(--b2)">Listed</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <div class="verd-item"><div class="verd-label">Issue Price</div><div class="verd-val" style="font-size:13px">₹108</div></div>
+              <div class="verd-item"><div class="verd-label">CMP</div><div class="verd-val up" style="font-size:13px">₹138</div></div>
+              <div class="verd-item"><div class="verd-label">Listing Gain</div><div class="verd-val up" style="font-size:13px">+27.8%</div></div>
+              <div class="verd-item"><div class="verd-label">Since Issue</div><div class="verd-val up" style="font-size:13px">+27.8%</div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--t3);margin-bottom:4px"><span>Post-listing performance</span><span class="up">+27.8%</span></div>
+              <div style="height:5px;background:var(--b1);border-radius:3px"><div style="width:72%;height:100%;background:var(--up);border-radius:3px"></div></div>
+            </div>
+            <div style="font-size:10px;color:var(--t3);padding-top:6px;border-top:1px solid var(--b1)">Listed 18 Mar 2026 · Still holding above issue price</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: F&O -->
+  <div id="pg-fo" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">F&amp;O Analysis</div><div class="page-meta">NIFTY 50 options · Expiry 3 Apr 2026</div></div>
+      <div class="page-actions">
+        <select onchange="this.blur()" style="background:var(--s2);border:1px solid var(--b2);border-radius:4px;padding:4px 10px;font-size:11px;color:var(--t1);outline:none">
+          <option>NIFTY 50</option><option>BANK NIFTY</option><option>MIDCPNIFTY</option>
+        </select>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- PCR + SUMMARY ROW -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:4px">
+        <div class="stat-card"><div class="stat-card-label">Put-Call Ratio</div><div class="stat-card-value" style="color:var(--up)">1.28</div><div class="stat-card-sub"><span class="up">Bullish</span> &nbsp;·&nbsp; Above 1.2</div></div>
+        <div class="stat-card"><div class="stat-card-label">ATM Strike</div><div class="stat-card-value">24,300</div><div class="stat-card-sub">Spot: 24,312 &nbsp;·&nbsp; NSE</div></div>
+        <div class="stat-card"><div class="stat-card-label">Max Pain</div><div class="stat-card-value" style="color:var(--warn)">24,200</div><div class="stat-card-sub">Options expire worthless here</div></div>
+        <div class="stat-card"><div class="stat-card-label">IV (ATM)</div><div class="stat-card-value">14.2%</div><div class="stat-card-sub"><span class="dn">Low</span> &nbsp;·&nbsp; Complacency zone</div></div>
+      </div>
+
+      <!-- OPTIONS CHAIN TABLE -->
+      <div class="sec-hdr" style="margin-top:6px"><span class="sec-hdr-title">Options Chain — NIFTY 50 (5 strikes ATM)</span></div>
+      <div class="trade-cards">
+        <div class="trade-table-hdr" style="grid-template-columns:70px 70px 80px 80px 80px 80px 80px 70px 70px">
+          <div class="th" style="color:var(--up)">CE OI</div>
+          <div class="th" style="color:var(--up)">CE Chg</div>
+          <div class="th" style="color:var(--up)">CE LTP</div>
+          <div class="th" style="color:var(--up)">CE Vol</div>
+          <div class="th" style="text-align:center;color:var(--t1)">STRIKE</div>
+          <div class="th" style="color:var(--dn)">PE LTP</div>
+          <div class="th" style="color:var(--dn)">PE Vol</div>
+          <div class="th" style="color:var(--dn)">PE Chg</div>
+          <div class="th" style="color:var(--dn)">PE OI</div>
+        </div>
+        <!-- 5 strikes above + ATM + 5 below -->
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:70px 70px 80px 80px 80px 80px 80px 70px 70px">
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">42.1L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+8.2L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">42.5</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">1.8L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t3);text-align:center">24,500</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">198.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">0.9L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+2.1L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">18.4L</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:70px 70px 80px 80px 80px 80px 80px 70px 70px">
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">38.4L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+6.1L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">88.4</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">2.4L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t3);text-align:center">24,400</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">248.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">1.2L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+3.4L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">22.8L</div>
+          </div>
+        </div>
+        <!-- ATM row highlighted -->
+        <div class="trade-row" style="cursor:default;background:rgba(37,99,235,.06)">
+          <div class="trade-row-main" style="grid-template-columns:70px 70px 80px 80px 80px 80px 80px 70px 70px">
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">62.8L</div>
+            <div class="dn" style="font-size:11px;font-family:var(--font-mono)">−4.2L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">148.5</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">8.4L</div>
+            <div style="font-size:11px;font-weight:700;font-family:var(--font-mono);color:var(--accent);text-align:center">24,300 ★</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">138.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">7.8L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+6.8L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">58.2L</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default">
+          <div class="trade-row-main" style="grid-template-columns:70px 70px 80px 80px 80px 80px 80px 70px 70px">
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">28.2L</div>
+            <div class="dn" style="font-size:11px;font-family:var(--font-mono)">−2.8L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">224.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">4.2L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t3);text-align:center">24,200</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">82.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">3.8L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+8.4L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">68.4L</div>
+          </div>
+        </div>
+        <div class="trade-row" style="cursor:default;border-bottom:none">
+          <div class="trade-row-main" style="grid-template-columns:70px 70px 80px 80px 80px 80px 80px 70px 70px">
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">18.4L</div>
+            <div class="dn" style="font-size:11px;font-family:var(--font-mono)">−1.2L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">318.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">2.1L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t3);text-align:center">24,100</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">42.0</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">2.4L</div>
+            <div class="up" style="font-size:11px;font-family:var(--font-mono)">+10.2L</div>
+            <div style="font-size:11px;font-family:var(--font-mono);color:var(--t2)">82.1L</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OI BUILDUP INTERPRETATION -->
+      <div class="sec-hdr" style="margin-top:10px"><span class="sec-hdr-title">OI Buildup Interpretation</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="signal-panel">
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+            <div class="intel-item"><div class="intel-label" style="color:var(--up)">CE Writing (Resistance)</div><div class="intel-desc">Highest CE OI at <strong>24,500</strong> — option writers expect Nifty to stay below this. Strong resistance. CE unwinding at 24,300 signals short-covering — market resilient.</div></div>
+            <div class="intel-item"><div class="intel-label" style="color:var(--dn)">PE Writing (Support)</div><div class="intel-desc">Highest PE OI at <strong>24,100–24,200</strong> — strong put writing = market makers expect Nifty to hold above these levels. Support zone is well-defined.</div></div>
+          </div>
+        </div>
+        <div class="signal-panel">
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+            <div class="intel-item"><div class="intel-label" style="color:var(--warn)">Trading Range</div><div class="intel-desc">OI data suggests <strong>24,100–24,500</strong> for current expiry. PCR of 1.28 is bullish. Trade long above 24,300, hedge below 24,100.</div></div>
+            <div class="intel-item"><div class="intel-label">Max Pain Target</div><div class="intel-desc">Max pain at <strong>24,200</strong> — if Nifty drifts lower, 24,200 is where most options expire worthless. Typical drift toward max pain on expiry day.</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PAGE: RISK CALCULATOR -->
+  <div id="pg-risk" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Risk Calculator</div><div class="page-meta">Position sizing · R:R analysis</div></div>
+      <div class="page-actions"><button class="btn" onclick="resetCalc()">Reset</button></div>
+    </div>
+    <div class="content">
+      <div style="display:grid;grid-template-columns:380px 1fr;gap:14px;align-items:start">
+
+        <!-- INPUT FORM -->
+        <div class="signal-panel">
+          <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">Trade Parameters</div></div>
+          <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+            <div class="calc-field">
+              <label class="calc-label">Total Capital (₹)</label>
+              <input class="calc-input" id="c-capital" type="number" value="500000" oninput="calcRisk()" placeholder="e.g. 500000">
+            </div>
+            <div class="calc-field">
+              <label class="calc-label">Risk % per Trade</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input class="calc-input" id="c-risk-pct" type="number" value="2" step="0.5" min="0.5" max="10" oninput="calcRisk()" style="flex:1">
+                <div style="display:flex;gap:4px">
+                  <span class="filter-chip" onclick="setRisk(1,this)">1%</span>
+                  <span class="filter-chip active" onclick="setRisk(2,this)">2%</span>
+                  <span class="filter-chip" onclick="setRisk(3,this)">3%</span>
+                </div>
+              </div>
+            </div>
+            <div class="calc-field">
+              <label class="calc-label">Entry Price (₹)</label>
+              <input class="calc-input" id="c-entry" type="number" value="1645" oninput="calcRisk()" placeholder="e.g. 1645">
+            </div>
+            <div class="calc-field">
+              <label class="calc-label">Stop Loss (₹)</label>
+              <input class="calc-input" id="c-sl" type="number" value="1580" oninput="calcRisk()" placeholder="e.g. 1580">
+            </div>
+            <div class="calc-field">
+              <label class="calc-label">Target Price (₹) <span style="color:var(--t3);font-weight:400">(optional)</span></label>
+              <input class="calc-input" id="c-target" type="number" value="1730" oninput="calcRisk()" placeholder="e.g. 1730">
+            </div>
+          </div>
+        </div>
+
+        <!-- RESULTS -->
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="stat-card"><div class="stat-card-label">Position Size</div><div class="stat-card-value" id="r-shares">153 shares</div><div class="stat-card-sub" id="r-capital-used">Capital used: ₹2,51,785</div></div>
+            <div class="stat-card"><div class="stat-card-label">Capital at Risk</div><div class="stat-card-value dn" id="r-risk-amt">₹9,945</div><div class="stat-card-sub" id="r-risk-pct-display">2.0% of capital</div></div>
+            <div class="stat-card"><div class="stat-card-label">Risk per Share</div><div class="stat-card-value" id="r-risk-per-share">₹65</div><div class="stat-card-sub" id="r-sl-pct">SL: 3.95% below entry</div></div>
+            <div class="stat-card"><div class="stat-card-label">Reward : Risk</div><div class="stat-card-value" id="r-rr" style="color:var(--up)">1 : 1.31</div><div class="stat-card-sub" id="r-target-gain">Target gain: ₹13,005</div></div>
+          </div>
+
+          <!-- R:R VISUAL -->
+          <div class="signal-panel">
+            <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">R:R Visualiser</div></div>
+            <div style="padding:14px 16px">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+                <span style="font-size:10px;color:var(--dn);width:60px;text-align:right" id="rr-sl-label">SL −₹65</span>
+                <div style="flex:1;position:relative;height:20px">
+                  <div id="rr-risk-bar" style="position:absolute;right:50%;top:4px;height:12px;background:var(--dn);border-radius:2px 0 0 2px;opacity:.7;width:20%"></div>
+                  <div style="position:absolute;left:50%;top:0;width:2px;height:20px;background:var(--t3)"></div>
+                  <div id="rr-reward-bar" style="position:absolute;left:50%;top:4px;height:12px;background:var(--up);border-radius:0 2px 2px 0;opacity:.7;width:26%"></div>
+                </div>
+                <span style="font-size:10px;color:var(--up);width:60px" id="rr-tgt-label">TGT +₹85</span>
+              </div>
+              <div id="rr-verdict" style="font-size:12px;color:var(--t2);padding:8px 10px;background:var(--b1);border-radius:4px;line-height:1.6">
+                R:R of <strong>1:1.31</strong> is below the recommended <strong>1:3</strong>. Consider a wider target or tighter stop. Minimum viable R:R for this strategy: <span class="hl-up">target ≥ ₹1,840</span>.
+              </div>
+            </div>
+          </div>
+
+          <!-- RULE REMINDER -->
+          <div class="signal-panel">
+            <div style="padding:10px 14px 8px;border-bottom:1px solid var(--b1)"><div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)">Your Risk Rules</div></div>
+            <div style="padding:12px 16px;display:flex;flex-direction:column;gap:6px">
+              <div class="ev-row"><div class="ev-key">Capital</div><div class="ev-val">Max 50% in any single position · <strong id="rule-max-pos">₹2,50,000</strong> max</div></div>
+              <div class="ev-row"><div class="ev-key">Daily Loss</div><div class="ev-val">Stop trading if daily loss exceeds 2% · <strong id="rule-daily-loss">₹10,000</strong></div></div>
+              <div class="ev-row"><div class="ev-key">Target R:R</div><div class="ev-val">Minimum 1:3 per trade. Current: <strong id="rule-rr-status" style="color:var(--warn)">1:1.31 — below target</strong></div></div>
+              <div class="ev-row"><div class="ev-key">Position Size</div><div class="ev-val">Calculated from stop loss distance, not gut feel.</div></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: SETTINGS -->
+  <div id="pg-settings" class="pg">
+    <div class="page-bar">
+      <div><div class="page-title">Settings</div><div class="page-meta">Connections · Notifications · Account</div></div>
+      <div class="page-actions"><button class="btn btn-primary">Save Changes</button></div>
+    </div>
+    <div class="content" style="max-width:680px">
+
+      <!-- CONNECTIONS -->
+      <div class="sec-hdr"><span class="sec-hdr-title">Connections</span></div>
+      <div class="signal-panel" style="margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--b1)">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:32px;height:32px;border-radius:6px;background:rgba(37,99,235,.15);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent)">U</div>
+            <div><div style="font-size:13px;font-weight:600;color:var(--t1)">Upstox</div><div style="font-size:11px;color:var(--t3)">Live portfolio · Real-time orders</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:11px;color:var(--up);font-weight:600;display:flex;align-items:center;gap:4px"><span class="live-dot"></span>Connected</span>
+            <button class="btn">Disconnect</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--b1)">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:32px;height:32px;border-radius:6px;background:rgba(37,99,235,.15);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent)">W</div>
+            <div><div style="font-size:13px;font-weight:600;color:var(--t1)">World Monitor</div><div style="font-size:11px;color:var(--t3)">Global signals · Macro intelligence feed</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:11px;color:var(--up);font-weight:600;display:flex;align-items:center;gap:4px"><span class="live-dot"></span>Connected</span>
+            <button class="btn">Manage</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:32px;height:32px;border-radius:6px;background:var(--b1);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--t3)">Z</div>
+            <div><div style="font-size:13px;font-weight:600;color:var(--t2)">Zerodha / Kite</div><div style="font-size:11px;color:var(--t3)">Alternative broker · Not connected</div></div>
+          </div>
+          <button class="btn btn-primary">Connect</button>
+        </div>
+      </div>
+
+      <!-- NOTIFICATIONS -->
+      <div class="sec-hdr"><span class="sec-hdr-title">Notifications</span></div>
+      <div class="signal-panel" style="margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--b1)">
+          <div><div style="font-size:12px;font-weight:500;color:var(--t1)">Trade Idea Alerts</div><div style="font-size:11px;color:var(--t3)">New signals matching your watchlist</div></div>
+          <div class="toggle-wrap" onclick="this.classList.toggle('on')"><div class="toggle-thumb"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--b1)">
+          <div><div style="font-size:12px;font-weight:500;color:var(--t1)">Portfolio P&amp;L Alerts</div><div style="font-size:11px;color:var(--t3)">Daily loss limit &gt; 2% of capital</div></div>
+          <div class="toggle-wrap on" onclick="this.classList.toggle('on')"><div class="toggle-thumb"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--b1)">
+          <div><div style="font-size:12px;font-weight:500;color:var(--t1)">Global Signal Updates</div><div style="font-size:11px;color:var(--t3)">Fed, Crude, FII/DII flow alerts</div></div>
+          <div class="toggle-wrap on" onclick="this.classList.toggle('on')"><div class="toggle-thumb"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px">
+          <div><div style="font-size:12px;font-weight:500;color:var(--t1)">IPO Subscription Reminders</div><div style="font-size:11px;color:var(--t3)">1 day before IPO closes</div></div>
+          <div class="toggle-wrap" onclick="this.classList.toggle('on')"><div class="toggle-thumb"></div></div>
+        </div>
+      </div>
+
+      <!-- ACCOUNT -->
+      <div class="sec-hdr"><span class="sec-hdr-title">Account</span></div>
+      <div class="signal-panel">
+        <div style="display:flex;align-items:center;gap:14px;padding:16px">
+          <div style="width:44px;height:44px;border-radius:8px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#fff;flex-shrink:0">S</div>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:600;color:var(--t1)">Sahithi</div>
+            <div style="font-size:11px;color:var(--t3)">sahithi@indiatradeiq.com</div>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <span class="sig-badge sig-bull">Pro Plan</span>
+              <span style="font-size:10px;color:var(--t3);padding:2px 6px;border:1px solid var(--b2);border-radius:2px">Renews 27 Apr 2026</span>
+            </div>
+          </div>
+          <button class="btn">Edit Profile</button>
+        </div>
+        <div style="padding:12px 16px;border-top:1px solid var(--b1);display:flex;gap:10px">
+          <button class="btn">Change Password</button>
+          <button class="btn">Export Data</button>
+          <button class="btn" style="color:var(--dn);border-color:var(--dn-dim)">Delete Account</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  </div><!-- end .main -->
+</div><!-- end .shell -->
+
+<!-- STOCK MODAL -->
+<div id="stock-modal">
+  <div class="modal-topbar">
+    <span class="modal-back" onclick="closeStock()">← Back</span>
+    <span class="modal-symbol" id="modal-symbol">RELIANCE</span>
+    <span class="modal-exchange" id="modal-exchange">NSE · Energy</span>
+    <div class="chart-tf-row" style="margin-left:auto">
+      <span class="tf-btn" onclick="setTf(this,'1W')">1W</span>
+      <span class="tf-btn active" onclick="setTf(this,'1M')">1M</span>
+      <span class="tf-btn" onclick="setTf(this,'3M')">3M</span>
+      <span class="tf-btn" onclick="setTf(this,'1Y')">1Y</span>
+    </div>
+  </div>
+  <div class="modal-body">
+    <div class="modal-left">
+      <div class="chart-area" id="modal-chart" style="flex:1"></div>
+    </div>
+    <div class="modal-right" id="modal-analysis"></div>
+  </div>
+</div>
+
+<script>
+const stockData={
+  reliance:{
+    symbol:'RELIANCE', exchange:'NSE · Energy',
+    chart:`<svg viewBox="0 0 600 320" style="width:100%;height:100%" preserveAspectRatio="none">
+      <line x1="0" y1="80" x2="600" y2="80" stroke="#1c2332" stroke-width=".5"/>
+      <line x1="0" y1="160" x2="600" y2="160" stroke="#1c2332" stroke-width=".5"/>
+      <line x1="0" y1="240" x2="600" y2="240" stroke="#1c2332" stroke-width=".5"/>
+      <rect x="40" y="160" width="8" height="42" fill="#22c55e" rx=".5"/>
+      <rect x="56" y="148" width="8" height="50" fill="#22c55e" rx=".5"/>
+      <rect x="72" y="132" width="8" height="55" fill="#22c55e" rx=".5"/>
+      <rect x="88" y="124" width="8" height="52" fill="#22c55e" rx=".5"/>
+      <rect x="104" y="140" width="8" height="44" fill="#ef4444" rx=".5"/>
+      <rect x="120" y="154" width="8" height="40" fill="#ef4444" rx=".5"/>
+      <rect x="160" y="116" width="8" height="52" fill="#22c55e" rx=".5"/>
+      <rect x="176" y="94" width="8" height="58" fill="#22c55e" rx=".5"/>
+      <rect x="192" y="76" width="8" height="56" fill="#22c55e" rx=".5"/>
+      <rect x="208" y="84" width="8" height="52" fill="#ef4444" rx=".5"/>
+      <rect x="224" y="102" width="8" height="50" fill="#ef4444" rx=".5"/>
+      <rect x="240" y="120" width="8" height="44" fill="#ef4444" rx=".5"/>
+      <rect x="286" y="132" width="8" height="44" fill="#22c55e" rx=".5"/>
+      <rect x="302" y="120" width="8" height="46" fill="#22c55e" rx=".5"/>
+      <rect x="318" y="126" width="8" height="44" fill="#ef4444" rx=".5"/>
+      <rect x="334" y="138" width="8" height="40" fill="#ef4444" rx=".5"/>
+      <line x1="88" y1="175" x2="550" y2="182" stroke="#ca8a04" stroke-width="1.5" stroke-dasharray="5,4" opacity=".9"/>
+      <text x="82" y="110" font-size="11" fill="#4f5e72" text-anchor="middle" font-family="Inter">L.S</text>
+      <text x="196" y="62" font-size="11" fill="#8896a8" text-anchor="middle" font-family="Inter">HEAD</text>
+      <text x="312" y="106" font-size="11" fill="#4f5e72" text-anchor="middle" font-family="Inter">R.S</text>
+      <text x="420" y="196" font-size="10" fill="#ca8a04" font-family="Inter">Neckline ₹2,780</text>
+      <rect x="440" y="215" width="120" height="40" fill="#dc262610" rx="2"/>
+      <text x="500" y="240" font-size="10" fill="#ef4444" text-anchor="middle" font-family="Inter">Target ₹2,640</text>
+      <text x="590" y="84" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">2950</text>
+      <text x="590" y="164" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">2840</text>
+      <text x="590" y="244" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">2730</text>
+    </svg>`,
+    analysis:`<div class="rp-section"><div class="rp-label">Pattern Analysis</div><div class="explanation"><strong>Head &amp; Shoulders forming.</strong> Three peaks — middle highest. Upward momentum weakening, reversal likely.<br><br>Critical: <strong class="hl-warn">neckline at ₹2,780</strong>. Close below on volume confirms — target <strong class="hl-dn">₹2,640</strong>.</div></div>
+    <div class="rp-section"><div class="rp-label">Levels</div><div class="verdict-row"><div class="verd-item"><div class="verd-label">Sell Entry</div><div class="verd-val" style="color:var(--dn)">₹2,847</div></div><div class="verd-item"><div class="verd-label">Stop Loss</div><div class="verd-val" style="color:var(--warn)">₹2,895</div></div><div class="verd-item"><div class="verd-label">Target</div><div class="verd-val">₹2,640</div></div></div></div>
+    <div class="rp-section"><div class="rp-label">Evidence</div><div class="evidence-table"><div class="ev-row"><div class="ev-key">RSI</div><div class="ev-val">68→54 — <strong>momentum weakening</strong></div></div><div class="ev-row"><div class="ev-key">Volume</div><div class="ev-val">Each rally lower vol — <strong>buyers losing conviction</strong></div></div><div class="ev-row"><div class="ev-key">Global</div><div class="ev-val">Crude +2.4% — <strong>refining margin pressure</strong></div></div></div></div>
+    <div class="rp-section"><div class="rp-label">Indicators</div><div class="ind-row"><span class="ind-tag ind-dn">RSI 54 Falling</span><span class="ind-tag ind-dn">MACD Bearish X</span><span class="ind-tag ind-neu">50MA Neutral</span><span class="ind-tag ind-dn">Vol Declining</span></div></div>`
+  },
+  hdfc:{
+    symbol:'HDFC BANK', exchange:'NSE · Banking',
+    chart:`<svg viewBox="0 0 600 320" style="width:100%;height:100%" preserveAspectRatio="none">
+      <line x1="0" y1="80" x2="600" y2="80" stroke="#1c2332" stroke-width=".5"/>
+      <line x1="0" y1="160" x2="600" y2="160" stroke="#1c2332" stroke-width=".5"/>
+      <line x1="0" y1="240" x2="600" y2="240" stroke="#1c2332" stroke-width=".5"/>
+      <rect x="30" y="100" width="8" height="50" fill="#ef4444" rx=".5"/>
+      <rect x="46" y="118" width="8" height="55" fill="#ef4444" rx=".5"/>
+      <rect x="62" y="138" width="8" height="58" fill="#ef4444" rx=".5"/>
+      <rect x="78" y="158" width="8" height="62" fill="#ef4444" rx=".5"/>
+      <rect x="104" y="168" width="8" height="58" fill="#22c55e" rx=".5"/>
+      <rect x="120" y="152" width="8" height="55" fill="#22c55e" rx=".5"/>
+      <rect x="136" y="138" width="8" height="50" fill="#22c55e" rx=".5"/>
+      <rect x="154" y="128" width="8" height="44" fill="#22c55e" rx=".5"/>
+      <rect x="170" y="135" width="8" height="40" fill="#ef4444" rx=".5"/>
+      <rect x="196" y="152" width="8" height="56" fill="#ef4444" rx=".5"/>
+      <rect x="212" y="164" width="8" height="60" fill="#ef4444" rx=".5"/>
+      <rect x="228" y="168" width="8" height="58" fill="#22c55e" rx=".5"/>
+      <rect x="244" y="152" width="8" height="52" fill="#22c55e" rx=".5"/>
+      <rect x="276" y="128" width="8" height="44" fill="#22c55e" rx=".5"/>
+      <rect x="292" y="108" width="8" height="44" fill="#22c55e" rx=".5"/>
+      <rect x="308" y="90" width="8" height="40" fill="#22c55e" rx=".5"/>
+      <rect x="324" y="78" width="8" height="36" fill="#22c55e" rx=".5"/>
+      <line x1="136" y1="138" x2="600" y2="138" stroke="#ca8a04" stroke-width="1.5" stroke-dasharray="5,4" opacity=".8"/>
+      <text x="110" y="232" font-size="10" fill="#4f5e72" text-anchor="middle" font-family="Inter">Bottom 1</text>
+      <text x="224" y="232" font-size="10" fill="#4f5e72" text-anchor="middle" font-family="Inter">Bottom 2</text>
+      <text x="280" y="118" font-size="10" fill="#22c55e" text-anchor="middle" font-family="Inter">Break ↑</text>
+      <rect x="400" y="50" width="160" height="24" fill="#16a34a15" rx="2"/>
+      <text x="480" y="67" font-size="10" fill="#22c55e" text-anchor="middle" font-family="Inter">Target ₹1,730</text>
+      <text x="590" y="84" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">1730</text>
+      <text x="590" y="164" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">1600</text>
+      <text x="590" y="244" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">1520</text>
+    </svg>`,
+    analysis:`<div class="rp-section"><div class="rp-label">Pattern Analysis</div><div class="explanation"><strong>Double Bottom confirmed and breaking out.</strong> Tested ₹1,575 twice, held both times — strong buyers at that level.<br><br><strong class="hl-up">Broke above neckline ₹1,590</strong> with rising volume. Measured target: <strong class="hl-up">₹1,730</strong>.</div></div>
+    <div class="rp-section"><div class="rp-label">Levels</div><div class="verdict-row"><div class="verd-item"><div class="verd-label">Buy Entry</div><div class="verd-val" style="color:var(--up)">₹1,645</div></div><div class="verd-item"><div class="verd-label">Stop Loss</div><div class="verd-val" style="color:var(--warn)">₹1,580</div></div><div class="verd-item"><div class="verd-label">Target</div><div class="verd-val">₹1,730</div></div></div></div>
+    <div class="rp-section"><div class="rp-label">Evidence</div><div class="evidence-table"><div class="ev-row"><div class="ev-key">Pattern</div><div class="ev-val">Both bottoms ₹1,575 — <strong>textbook double bottom</strong></div></div><div class="ev-row"><div class="ev-key">RSI</div><div class="ev-val">35→58 — <strong>buyers returning</strong></div></div><div class="ev-row"><div class="ev-key">Sector</div><div class="ev-val">Bank Nifty +1.55% — <strong>sector momentum</strong></div></div></div></div>
+    <div class="rp-section"><div class="rp-label">Indicators</div><div class="ind-row"><span class="ind-tag ind-up">RSI 58 Rising</span><span class="ind-tag ind-up">MACD Bullish X</span><span class="ind-tag ind-up">Above 50MA</span><span class="ind-tag ind-up">Vol Confirming</span></div></div>`
+  },
+  tcs:{
+    symbol:'TCS', exchange:'NSE · IT',
+    chart:`<svg viewBox="0 0 600 320" style="width:100%;height:100%" preserveAspectRatio="none">
+      <line x1="0" y1="80" x2="600" y2="80" stroke="#1c2332" stroke-width=".5"/>
+      <line x1="0" y1="160" x2="600" y2="160" stroke="#1c2332" stroke-width=".5"/>
+      <line x1="0" y1="240" x2="600" y2="240" stroke="#1c2332" stroke-width=".5"/>
+      <rect x="30" y="104" width="7" height="44" fill="#22c55e" rx=".5"/>
+      <rect x="58" y="118" width="7" height="46" fill="#ef4444" rx=".5"/>
+      <rect x="86" y="112" width="7" height="44" fill="#22c55e" rx=".5"/>
+      <rect x="114" y="126" width="7" height="40" fill="#ef4444" rx=".5"/>
+      <rect x="142" y="120" width="7" height="38" fill="#22c55e" rx=".5"/>
+      <rect x="170" y="132" width="7" height="34" fill="#ef4444" rx=".5"/>
+      <rect x="198" y="128" width="7" height="32" fill="#22c55e" rx=".5"/>
+      <rect x="226" y="138" width="7" height="28" fill="#ef4444" rx=".5"/>
+      <rect x="254" y="134" width="7" height="26" fill="#22c55e" rx=".5"/>
+      <rect x="282" y="142" width="7" height="22" fill="#ef4444" rx=".5"/>
+      <line x1="26" y1="102" x2="400" y2="138" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5,4" opacity=".6"/>
+      <line x1="26" y1="198" x2="400" y2="144" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="5,4" opacity=".6"/>
+      <rect x="380" y="86" width="100" height="116" fill="#2563eb06" rx="2"/>
+      <line x1="380" y1="86" x2="380" y2="202" stroke="#2563eb" stroke-width="1" stroke-dasharray="3,2" opacity=".4"/>
+      <text x="430" y="150" font-size="11" fill="#4f5e72" text-anchor="middle" font-family="Inter">Breakout Zone</text>
+      <text x="44" y="88" font-size="10" fill="#ef444470" font-family="Inter">Resistance falling</text>
+      <text x="44" y="212" font-size="10" fill="#22c55e70" font-family="Inter">Support rising</text>
+      <text x="590" y="84" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">4050</text>
+      <text x="590" y="164" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">3920</text>
+      <text x="590" y="244" font-size="10" fill="#4f5e72" text-anchor="end" font-family="JetBrains Mono">3780</text>
+    </svg>`,
+    analysis:`<div class="rp-section"><div class="rp-label">Pattern Analysis</div><div class="explanation"><strong>Symmetrical Triangle — big move loading.</strong> Lower highs + higher lows compressing. Coiled spring ready.<br><br>Direction depends on <strong class="hl-warn">TCS Q4 results</strong>. Up → <strong class="hl-up">₹4,080</strong>. Down → <strong class="hl-dn">₹3,750</strong>. Wait for the break.</div></div>
+    <div class="rp-section"><div class="rp-label">Scenarios</div><div class="verdict-row"><div class="verd-item"><div class="verd-label">Break Up</div><div class="verd-val" style="color:var(--up)">₹4,080+</div></div><div class="verd-item"><div class="verd-label">Break Down</div><div class="verd-val" style="color:var(--dn)">₹3,750−</div></div><div class="verd-item"><div class="verd-label">Trigger</div><div class="verd-val" style="color:var(--warn);font-size:11px">Q4 Results</div></div></div></div>
+    <div class="rp-section"><div class="rp-label">Evidence</div><div class="evidence-table"><div class="ev-row"><div class="ev-key">Triangle</div><div class="ev-val">18 days converging — <strong>resolves in 3–5 days</strong></div></div><div class="ev-row"><div class="ev-key">RSI</div><div class="ev-val">51 — <strong>perfectly neutral</strong></div></div><div class="ev-row"><div class="ev-key">IT Sector</div><div class="ev-val">Dollar strength — <strong>slight bearish bias</strong></div></div></div></div>
+    <div class="rp-section"><div class="rp-label">Indicators</div><div class="ind-row"><span class="ind-tag ind-neu">RSI 51 Neutral</span><span class="ind-tag ind-neu">MACD Flat</span><span class="ind-tag ind-neu">At 50MA</span><span class="ind-tag ind-dn">Vol Low</span></div></div>`
+  }
+};
+
+function openStock(key){
+  const d=stockData[key];
+  if(!d) return;
+  document.getElementById('modal-symbol').textContent=d.symbol;
+  document.getElementById('modal-exchange').textContent=d.exchange;
+  document.getElementById('modal-chart').innerHTML=d.chart;
+  document.getElementById('modal-analysis').innerHTML=d.analysis;
+  document.getElementById('stock-modal').classList.add('open');
+}
+function closeStock(){
+  document.getElementById('stock-modal').classList.remove('open');
+}
+function setTf(btn,tf){
+  btn.closest('.chart-tf-row').querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function calcRisk(){
+  const capital=parseFloat(document.getElementById('c-capital').value)||0;
+  const riskPct=parseFloat(document.getElementById('c-risk-pct').value)||2;
+  const entry=parseFloat(document.getElementById('c-entry').value)||0;
+  const sl=parseFloat(document.getElementById('c-sl').value)||0;
+  const target=parseFloat(document.getElementById('c-target').value)||0;
+
+  if(!capital||!entry||!sl||entry<=sl) return;
+
+  const riskAmt=capital*(riskPct/100);
+  const riskPerShare=entry-sl;
+  const shares=Math.floor(riskAmt/riskPerShare);
+  const capitalUsed=shares*entry;
+  const slPct=((riskPerShare/entry)*100).toFixed(2);
+  const reward=target>entry?(target-entry)*shares:0;
+  const rr=reward>0?(reward/riskAmt).toFixed(2):0;
+  const minTarget=(entry+(riskPerShare*3)).toFixed(0);
+
+  document.getElementById('r-shares').textContent=shares+' shares';
+  document.getElementById('r-capital-used').textContent='Capital used: ₹'+capitalUsed.toLocaleString('en-IN');
+  document.getElementById('r-risk-amt').textContent='₹'+Math.round(riskAmt).toLocaleString('en-IN');
+  document.getElementById('r-risk-pct-display').textContent=riskPct+'% of capital';
+  document.getElementById('r-risk-per-share').textContent='₹'+riskPerShare.toFixed(0);
+  document.getElementById('r-sl-pct').textContent='SL: '+slPct+'% below entry';
+  document.getElementById('r-rr').textContent='1 : '+(rr||'—');
+  document.getElementById('r-rr').style.color=rr>=3?'var(--up)':rr>=2?'var(--warn)':'var(--dn)';
+  document.getElementById('r-target-gain').textContent=reward?'Target gain: ₹'+Math.round(reward).toLocaleString('en-IN'):'Enter target';
+  document.getElementById('rule-max-pos').textContent='₹'+(capital*0.5).toLocaleString('en-IN');
+  document.getElementById('rule-daily-loss').textContent='₹'+(capital*0.02).toLocaleString('en-IN');
+
+  const rrStatus=document.getElementById('rule-rr-status');
+  if(rr>=3){rrStatus.textContent='1:'+rr+' — meets target ✓';rrStatus.style.color='var(--up)';}
+  else if(rr>=2){rrStatus.textContent='1:'+rr+' — acceptable';rrStatus.style.color='var(--warn)';}
+  else{rrStatus.textContent='1:'+(rr||'—')+' — below target';rrStatus.style.color='var(--dn)';}
+
+  const verdict=document.getElementById('rr-verdict');
+  if(rr>=3){
+    verdict.innerHTML='<strong style="color:var(--up)">R:R of 1:'+rr+' meets your 1:3 target.</strong> Good trade setup. Position size of '+shares+' shares risking ₹'+Math.round(riskAmt).toLocaleString('en-IN')+'.';
+  } else {
+    verdict.innerHTML='R:R of <strong>1:'+(rr||'—')+'</strong> is below the recommended <strong>1:3</strong>. Consider a wider target or tighter stop. Minimum target for 1:3 R:R: <span class="hl-up">₹'+minTarget+'</span>.';
+  }
+
+  document.getElementById('rr-sl-label').textContent='SL −₹'+riskPerShare.toFixed(0);
+  if(target>entry){
+    document.getElementById('rr-tgt-label').textContent='TGT +₹'+(target-entry).toFixed(0);
+    const ratio=Math.min((target-entry)/riskPerShare,6);
+    document.getElementById('rr-reward-bar').style.width=Math.min(ratio*10,50)+'%';
+  }
+}
+
+function setRisk(val,chip){
+  document.getElementById('c-risk-pct').value=val;
+  document.querySelectorAll('#pg-risk .filter-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  calcRisk();
+}
+
+function resetCalc(){
+  document.getElementById('c-capital').value=500000;
+  document.getElementById('c-risk-pct').value=2;
+  document.getElementById('c-entry').value='';
+  document.getElementById('c-sl').value='';
+  document.getElementById('c-target').value='';
+  document.querySelectorAll('#pg-risk .filter-chip').forEach((c,i)=>c.classList.toggle('active',i===1));
+}
+
+function filterIdeas(type, chip){
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  document.querySelectorAll('.idea-row').forEach(r=>{
+    r.style.display=(type==='all'||r.dataset.type===type)?'':'none';
+  });
+}
+
+function filterWatchlist(q){
+  document.querySelectorAll('.wl-card').forEach(c=>{
+    c.style.display=c.dataset.sym.toLowerCase().includes(q.toLowerCase())?'':'none';
+  });
+}
+
+function toggleSignal(row){
+  const isOpen=row.classList.contains('open');
+  document.querySelectorAll('.signal-row.open').forEach(r=>r.classList.remove('open'));
+  if(!isOpen) row.classList.add('open');
+}
+
+function navigate(page){
+  document.querySelectorAll('.pg').forEach(p=>p.classList.remove('active'));
+  const target=document.getElementById('pg-'+page);
+  if(target) target.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const navItem=document.querySelector('[data-page="'+page+'"]');
+  if(navItem) navItem.classList.add('active');
+}
+
+function toggle(id){
+  const row=document.getElementById(id);
+  row.classList.toggle('expanded');
+}
+</script>
+</body>
+</html>

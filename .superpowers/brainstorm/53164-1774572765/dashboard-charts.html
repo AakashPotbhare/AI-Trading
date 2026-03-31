@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard with Charts Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --bg:#080c14; --surface:#0d1424; --surface2:#111827;
+  --border:#1e2d45; --border2:#243552; --text:#e2e8f0;
+  --muted:#64748b; --accent:#3b82f6;
+  --green:#10b981; --green-bg:#052e16; --green-text:#6ee7b7;
+  --red:#ef4444; --red-bg:#2d0b0b; --red-text:#fca5a5;
+  --yellow:#f59e0b; --yellow-bg:#1c1002; --yellow-text:#fde68a;
+}
+body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+h2 { font-size:20px; font-weight:800; margin-bottom:6px; }
+.sub { font-size:13px; color:var(--muted); margin-bottom:24px; }
+
+/* TRADE IDEA CARDS GRID */
+.cards-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:32px; }
+
+.trade-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:14px;
+  overflow:hidden; cursor:pointer; transition:border-color .2s, transform .15s, box-shadow .2s;
+  position:relative;
+}
+.trade-card:hover { border-color:var(--border2); transform:translateY(-2px); box-shadow:0 8px 28px rgba(0,0,0,.3); }
+.trade-card.expanded { border-color:var(--accent); box-shadow:0 0 0 2px rgba(59,130,246,.2); }
+
+/* CARD TOP */
+.card-top { padding:14px 14px 0; }
+.card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+.card-stock { }
+.stock-name { font-size:15px; font-weight:800; color:var(--text); }
+.stock-price { font-size:12px; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-top:2px; }
+.action-badge { padding:4px 10px; border-radius:6px; font-size:11px; font-weight:800; letter-spacing:.5px; }
+.badge-buy { background:rgba(16,185,129,.15); color:var(--green-text); border:1px solid rgba(16,185,129,.25); }
+.badge-sell { background:rgba(239,68,68,.15); color:var(--red-text); border:1px solid rgba(239,68,68,.25); }
+.badge-hold { background:rgba(59,130,246,.1); color:#93c5fd; border:1px solid rgba(59,130,246,.2); }
+
+/* PATTERN LABEL */
+.pattern-label {
+  display:inline-flex; align-items:center; gap:5px;
+  background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.2);
+  border-radius:6px; padding:3px 8px; margin-bottom:8px;
+  font-size:11px; font-weight:600; color:var(--yellow-text);
+}
+.pattern-dot { width:6px; height:6px; border-radius:50%; background:var(--yellow); animation:blink 1.8s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+/* MINI CHART */
+.mini-chart { height:72px; position:relative; margin:0 -0px; overflow:hidden; }
+.mini-chart svg { width:100%; height:100%; }
+
+/* CARD BOTTOM */
+.card-bottom { padding:10px 14px 14px; }
+.confidence-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.conf-label { font-size:11px; color:var(--muted); }
+.conf-bar-track { flex:1; height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+.conf-bar-fill { height:100%; border-radius:2px; }
+.conf-pct { font-size:12px; font-weight:700; font-family:'JetBrains Mono',monospace; }
+.card-simple-reason { font-size:12px; color:var(--muted); line-height:1.5; }
+.expand-hint { font-size:10px; color:var(--accent); margin-top:8px; font-weight:600; }
+
+/* ── EXPANDED PANEL ── */
+.expanded-panel {
+  display:none; background:var(--surface2); border-top:1px solid var(--border);
+  padding:0;
+}
+.trade-card.expanded .expanded-panel { display:block; }
+
+.exp-chart { height:180px; position:relative; background:#0a1020; overflow:hidden; }
+.exp-chart svg { width:100%; height:100%; }
+.chart-annotation { position:absolute; font-size:10px; font-weight:700; background:rgba(10,16,32,.85); border:1px solid; border-radius:4px; padding:2px 6px; white-space:nowrap; }
+
+.exp-body { padding:14px; }
+.exp-section { margin-bottom:14px; }
+.exp-section-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:6px; }
+
+/* PLAIN ENGLISH EXPLANATION */
+.plain-box {
+  background:rgba(59,130,246,.07); border:1px solid rgba(59,130,246,.15);
+  border-radius:10px; padding:12px 14px;
+}
+.plain-box p { font-size:13px; color:var(--text); line-height:1.7; }
+.plain-box p + p { margin-top:8px; }
+.plain-highlight { color:#93c5fd; font-weight:600; }
+.plain-green { color:var(--green-text); font-weight:600; }
+.plain-red { color:var(--red-text); font-weight:600; }
+.plain-yellow { color:var(--yellow-text); font-weight:600; }
+
+/* PREDICTION BOX */
+.prediction-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:10px; }
+.pred-item { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 12px; text-align:center; }
+.pred-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-bottom:4px; }
+.pred-value { font-size:14px; font-weight:800; font-family:'JetBrains Mono',monospace; }
+
+/* EVIDENCE LIST */
+.evidence-list { display:flex; flex-direction:column; gap:6px; }
+.evidence-item { display:flex; align-items:flex-start; gap:8px; }
+.ev-icon { font-size:14px; flex-shrink:0; margin-top:1px; }
+.ev-text { font-size:12px; color:var(--text); line-height:1.5; }
+.ev-text span { color:var(--muted); }
+
+/* RISK BOX */
+.risk-box { background:rgba(239,68,68,.06); border:1px solid rgba(239,68,68,.15); border-radius:8px; padding:10px 14px; }
+.risk-box p { font-size:12px; color:#fca5a5; line-height:1.6; }
+
+/* INDICATORS ROW */
+.indicators-row { display:flex; gap:8px; flex-wrap:wrap; }
+.ind-chip { padding:4px 10px; border-radius:6px; font-size:11px; font-weight:600; }
+.ind-bull { background:var(--green-bg); color:var(--green-text); }
+.ind-bear { background:var(--red-bg); color:var(--red-text); }
+.ind-neutral { background:var(--surface); border:1px solid var(--border); color:var(--muted); }
+
+/* SECTION LABEL */
+.section-title { font-size:14px; font-weight:700; color:var(--text); margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+.section-dot { width:8px; height:8px; border-radius:50%; }
+
+/* NOTE */
+.design-note { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 16px; font-size:12px; color:var(--muted); margin-top:8px; }
+.design-note strong { color:var(--text); }
+</style>
+</head>
+<body>
+
+<h2>Overview Dashboard — Cards with Charts</h2>
+<p class="sub">Each card shows a mini chart with the detected pattern. Click any card to expand it and see the full explanation in simple words.</p>
+
+<div class="section-title" style="margin-bottom:14px">
+  <span class="section-dot" style="background:#10b981"></span>
+  Top Trade Ideas Today
+</div>
+
+<div class="cards-grid">
+
+  <!-- CARD 1: RELIANCE — Head & Shoulders (Bearish) -->
+  <div class="trade-card" id="card1" onclick="toggleCard('card1')">
+    <div class="card-top">
+      <div class="card-header">
+        <div class="card-stock">
+          <div class="stock-name">RELIANCE</div>
+          <div class="stock-price">₹2,847.30 · +1.2%</div>
+        </div>
+        <span class="action-badge badge-sell">SELL</span>
+      </div>
+      <div class="pattern-label">
+        <span class="pattern-dot"></span>
+        Head & Shoulders — Forming
+      </div>
+    </div>
+    <!-- MINI CHART: Head & Shoulders -->
+    <div class="mini-chart">
+      <svg viewBox="0 0 300 72" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ef4444" stop-opacity=".25"/>
+            <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <!-- Price line: left shoulder, head, right shoulder forming -->
+        <path d="M0,55 L20,50 L35,38 L50,48 L65,22 L80,42 L95,35 L110,55 L125,45 L135,55" stroke="#ef4444" stroke-width="1.5" fill="none"/>
+        <!-- Neckline -->
+        <line x1="30" y1="48" x2="135" y2="52" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,3" opacity=".8"/>
+        <!-- Head annotation -->
+        <text x="60" y="18" font-size="8" fill="#94a3b8" text-anchor="middle">HEAD</text>
+        <text x="28" y="34" font-size="7" fill="#94a3b8" text-anchor="middle">L.S</text>
+        <text x="98" y="31" font-size="7" fill="#94a3b8" text-anchor="middle">R.S</text>
+        <text x="82" y="65" font-size="7" fill="#f59e0b" text-anchor="middle">Neckline</text>
+        <!-- Shaded area under -->
+        <path d="M0,55 L20,50 L35,38 L50,48 L65,22 L80,42 L95,35 L110,55 L125,45 L135,55 L135,72 L0,72 Z" fill="url(#g1)"/>
+      </svg>
+    </div>
+    <div class="card-bottom">
+      <div class="confidence-row">
+        <span class="conf-label">Confidence</span>
+        <div class="conf-bar-track"><div class="conf-bar-fill" style="width:82%;background:#ef4444"></div></div>
+        <span class="conf-pct" style="color:#ef4444">82%</span>
+      </div>
+      <div class="card-simple-reason">Pattern suggests price may fall. Right shoulder is forming — watch for neckline break.</div>
+      <div class="expand-hint">↓ Tap to see full analysis</div>
+    </div>
+
+    <!-- EXPANDED -->
+    <div class="expanded-panel">
+      <!-- Bigger chart with annotations -->
+      <div class="exp-chart">
+        <svg viewBox="0 0 400 180" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="g1b" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ef4444" stop-opacity=".15"/>
+              <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M10,140 L40,125 L70,95 L100,118 L140,52 L180,105 L210,88 L250,138 L290,112 L330,138" stroke="#ef4444" stroke-width="2" fill="none"/>
+          <path d="M10,140 L40,125 L70,95 L100,118 L140,52 L180,105 L210,88 L250,138 L290,112 L330,138 L330,180 L10,180 Z" fill="url(#g1b)"/>
+          <!-- Neckline -->
+          <line x1="65" y1="118" x2="380" y2="130" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,4"/>
+          <!-- Target zone -->
+          <rect x="330" y="148" width="60" height="25" fill="rgba(239,68,68,.15)" rx="3"/>
+          <text x="360" y="163" font-size="9" fill="#fca5a5" text-anchor="middle">Target</text>
+          <!-- Labels -->
+          <text x="70" y="85" font-size="10" fill="#94a3b8" text-anchor="middle">Left Shoulder</text>
+          <text x="140" y="42" font-size="11" fill="#e2e8f0" font-weight="bold" text-anchor="middle">HEAD</text>
+          <text x="210" y="78" font-size="10" fill="#94a3b8" text-anchor="middle">Right Shoulder</text>
+          <text x="200" y="145" font-size="9" fill="#f59e0b">← Neckline ₹2,780</text>
+          <!-- Volume bars -->
+          <rect x="10" y="160" width="8" height="15" fill="#334155" rx="1"/>
+          <rect x="25" y="155" width="8" height="20" fill="#334155" rx="1"/>
+          <rect x="40" y="152" width="8" height="23" fill="#ef4444" rx="1" opacity=".7"/>
+          <rect x="55" y="158" width="8" height="17" fill="#334155" rx="1"/>
+          <rect x="70" y="153" width="8" height="22" fill="#ef4444" rx="1" opacity=".7"/>
+        </svg>
+      </div>
+
+      <div class="exp-body">
+        <!-- PLAIN ENGLISH -->
+        <div class="exp-section">
+          <div class="exp-section-label">What is happening — in simple words</div>
+          <div class="plain-box">
+            <p>Reliance is forming a <span class="plain-highlight">Head & Shoulders pattern</span> — think of it like three mountain peaks, where the middle one is the tallest. This is one of the most reliable signals that a stock is about to <span class="plain-red">stop going up and reverse downward</span>.</p>
+            <p>The key level to watch is ₹2,780 — this is called the <span class="plain-yellow">neckline</span>. If the price falls below this line, it confirms the pattern and the stock is likely to drop further to around <span class="plain-red">₹2,640</span>. Until then, the pattern is still forming.</p>
+          </div>
+        </div>
+
+        <!-- PREDICTION -->
+        <div class="exp-section">
+          <div class="exp-section-label">Prediction</div>
+          <div class="prediction-row">
+            <div class="pred-item">
+              <div class="pred-label">Entry (Sell)</div>
+              <div class="pred-value" style="color:#fca5a5">₹2,847</div>
+            </div>
+            <div class="pred-item">
+              <div class="pred-label">Stop Loss</div>
+              <div class="pred-value" style="color:#f59e0b">₹2,895</div>
+            </div>
+            <div class="pred-item">
+              <div class="pred-label">Target</div>
+              <div class="pred-value" style="color:#6ee7b7">₹2,640</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EVIDENCE -->
+        <div class="exp-section">
+          <div class="exp-section-label">Why we think this — the evidence</div>
+          <div class="evidence-list">
+            <div class="evidence-item">
+              <span class="ev-icon">📊</span>
+              <div class="ev-text"><strong>Chart pattern confirmed:</strong> Head & Shoulders visible on daily chart. <span>Right shoulder is currently forming at ₹2,860.</span></div>
+            </div>
+            <div class="evidence-item">
+              <span class="ev-icon">📉</span>
+              <div class="ev-text"><strong>RSI is falling:</strong> RSI dropped from 68 to 54 — <span>momentum is weakening even as price stays high. This is a warning sign.</span></div>
+            </div>
+            <div class="evidence-item">
+              <span class="ev-icon">📦</span>
+              <div class="ev-text"><strong>Volume declining on rally:</strong> Each time price goes up, fewer people are buying. <span>This means the buyers are running out of interest.</span></div>
+            </div>
+            <div class="evidence-item">
+              <span class="ev-icon">🌍</span>
+              <div class="ev-text"><strong>Global signal:</strong> Crude oil rising hurts Reliance's refining margins. <span>World Monitor flagged this as a headwind today.</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INDICATORS -->
+        <div class="exp-section">
+          <div class="exp-section-label">Technical indicators</div>
+          <div class="indicators-row">
+            <span class="ind-chip ind-bear">RSI 54 — Weakening</span>
+            <span class="ind-chip ind-bear">MACD Bearish Cross</span>
+            <span class="ind-chip ind-neutral">Price near 50-Day MA</span>
+            <span class="ind-chip ind-bear">Volume Declining</span>
+          </div>
+        </div>
+
+        <!-- RISK -->
+        <div class="exp-section">
+          <div class="exp-section-label">What could go wrong</div>
+          <div class="risk-box">
+            <p>If crude oil prices drop sharply, Reliance could benefit and the pattern may fail. Also, any positive news from the Jio or Retail division could push price above ₹2,895 — which would cancel this setup. <strong>Always place your stop loss at ₹2,895.</strong></p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 2: HDFC BANK — Double Bottom (Bullish) -->
+  <div class="trade-card" id="card2" onclick="toggleCard('card2')">
+    <div class="card-top">
+      <div class="card-header">
+        <div class="card-stock">
+          <div class="stock-name">HDFC BANK</div>
+          <div class="stock-price">₹1,645.80 · +1.5%</div>
+        </div>
+        <span class="action-badge badge-buy">BUY</span>
+      </div>
+      <div class="pattern-label" style="background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.2);">
+        <span class="pattern-dot" style="background:var(--green)"></span>
+        Double Bottom (W) — Confirmed
+      </div>
+    </div>
+    <div class="mini-chart">
+      <svg viewBox="0 0 300 72" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#10b981" stop-opacity=".3"/>
+            <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path d="M0,30 L20,40 L40,58 L60,42 L80,58 L100,38 L120,28 L140,20 L160,14" stroke="#10b981" stroke-width="1.5" fill="none"/>
+        <line x1="55" y1="42" x2="160" y2="42" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,3" opacity=".8"/>
+        <text x="40" y="65" font-size="7" fill="#94a3b8" text-anchor="middle">Bottom 1</text>
+        <text x="80" y="65" font-size="7" fill="#94a3b8" text-anchor="middle">Bottom 2</text>
+        <path d="M0,30 L20,40 L40,58 L60,42 L80,58 L100,38 L120,28 L140,20 L160,14 L160,72 L0,72 Z" fill="url(#g2)"/>
+      </svg>
+    </div>
+    <div class="card-bottom">
+      <div class="confidence-row">
+        <span class="conf-label">Confidence</span>
+        <div class="conf-bar-track"><div class="conf-bar-fill" style="width:81%;background:#10b981"></div></div>
+        <span class="conf-pct" style="color:#10b981">81%</span>
+      </div>
+      <div class="card-simple-reason">Stock hit the same low twice and bounced both times. Breakout confirmed — price is now rising.</div>
+      <div class="expand-hint">↓ Tap to see full analysis</div>
+    </div>
+    <div class="expanded-panel">
+      <div class="exp-chart" style="background:#061a10">
+        <svg viewBox="0 0 400 180" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="g2b" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#10b981" stop-opacity=".2"/>
+              <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M10,80 L50,105 L90,145 L130,110 L170,145 L210,95 L260,65 L310,40 L360,25 L390,18" stroke="#10b981" stroke-width="2" fill="none"/>
+          <path d="M10,80 L50,105 L90,145 L130,110 L170,145 L210,95 L260,65 L310,40 L360,25 L390,18 L390,180 L10,180 Z" fill="url(#g2b)"/>
+          <line x1="120" y1="110" x2="400" y2="110" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,4"/>
+          <rect x="195" y="88" width="30" height="16" fill="rgba(16,185,129,.2)" rx="3"/>
+          <text x="210" y="100" font-size="9" fill="#6ee7b7" text-anchor="middle">Break!</text>
+          <text x="90" y="162" font-size="10" fill="#94a3b8" text-anchor="middle">Bottom 1</text>
+          <text x="170" y="162" font-size="10" fill="#94a3b8" text-anchor="middle">Bottom 2</text>
+          <text x="180" y="125" font-size="9" fill="#f59e0b">Neckline ₹1,590 →</text>
+          <rect x="310" y="15" width="80" height="22" fill="rgba(16,185,129,.15)" rx="3"/>
+          <text x="350" y="30" font-size="9" fill="#6ee7b7" text-anchor="middle">Target ₹1,730</text>
+        </svg>
+      </div>
+      <div class="exp-body">
+        <div class="exp-section">
+          <div class="exp-section-label">What is happening — in simple words</div>
+          <div class="plain-box" style="background:rgba(16,185,129,.07);border-color:rgba(16,185,129,.15)">
+            <p>HDFC Bank formed a <span class="plain-highlight">Double Bottom</span> — the price fell to the same low level <span class="plain-green">twice</span>, and both times the buyers stepped in and pushed it back up. This is like a safety net that kept bouncing the stock higher.</p>
+            <p>The most important thing: the price <span class="plain-green">broke above the neckline (₹1,590)</span> — this is the confirmation signal. Now the stock is in a new uptrend and the pattern predicts a rise to around <span class="plain-green">₹1,730</span>.</p>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">Prediction</div>
+          <div class="prediction-row">
+            <div class="pred-item"><div class="pred-label">Entry (Buy)</div><div class="pred-value" style="color:#6ee7b7">₹1,645</div></div>
+            <div class="pred-item"><div class="pred-label">Stop Loss</div><div class="pred-value" style="color:#f59e0b">₹1,580</div></div>
+            <div class="pred-item"><div class="pred-label">Target</div><div class="pred-value" style="color:#6ee7b7">₹1,730</div></div>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">Why we think this — the evidence</div>
+          <div class="evidence-list">
+            <div class="evidence-item"><span class="ev-icon">📈</span><div class="ev-text"><strong>Double bottom confirmed:</strong> Two identical lows at ₹1,575. <span>Price has now broken above ₹1,590 with strong volume — this confirms the pattern.</span></div></div>
+            <div class="evidence-item"><span class="ev-icon">💪</span><div class="ev-text"><strong>RSI recovering:</strong> RSI went from 35 (oversold) to 58 (healthy). <span>This shows buyers are coming back with strength.</span></div></div>
+            <div class="evidence-item"><span class="ev-icon">🏦</span><div class="ev-text"><strong>Banking sector strong:</strong> Nifty Bank is up 1.5% today. <span>HDFC Bank usually moves with the sector.</span></div></div>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">Technical indicators</div>
+          <div class="indicators-row">
+            <span class="ind-chip ind-bull">RSI 58 — Rising</span>
+            <span class="ind-chip ind-bull">MACD Bullish Cross</span>
+            <span class="ind-chip ind-bull">Above 50-Day MA</span>
+            <span class="ind-chip ind-bull">Volume Confirming</span>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">What could go wrong</div>
+          <div class="risk-box" style="background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.2)">
+            <p style="color:#fde68a">If RBI raises interest rates unexpectedly, banking stocks could sell off. If price falls back below ₹1,580, the pattern has failed — exit immediately at your stop loss.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 3: WIPRO — Bull Flag (Continuation, but Bearish context) -->
+  <div class="trade-card" id="card3" onclick="toggleCard('card3')">
+    <div class="card-top">
+      <div class="card-header">
+        <div class="card-stock">
+          <div class="stock-name">TCS</div>
+          <div class="stock-price">₹3,920.00 · −0.3%</div>
+        </div>
+        <span class="action-badge badge-hold">HOLD</span>
+      </div>
+      <div class="pattern-label" style="background:rgba(59,130,246,.1);border-color:rgba(59,130,246,.2);">
+        <span class="pattern-dot" style="background:#3b82f6;animation:none;opacity:.7"></span>
+        Symmetrical Triangle — Watch
+      </div>
+    </div>
+    <div class="mini-chart">
+      <svg viewBox="0 0 300 72" preserveAspectRatio="none">
+        <path d="M10,18 L40,30 L70,22 L100,34 L130,28 L160,36 L180,32" stroke="#3b82f6" stroke-width="1.5" fill="none"/>
+        <line x1="10" y1="18" x2="180" y2="34" stroke="#ef4444" stroke-width="1" stroke-dasharray="3,3" opacity=".6"/>
+        <line x1="10" y1="52" x2="180" y2="36" stroke="#10b981" stroke-width="1" stroke-dasharray="3,3" opacity=".6"/>
+        <text x="90" y="65" font-size="7" fill="#94a3b8" text-anchor="middle">Converging — breakout soon</text>
+      </svg>
+    </div>
+    <div class="card-bottom">
+      <div class="confidence-row">
+        <span class="conf-label">Confidence</span>
+        <div class="conf-bar-track"><div class="conf-bar-fill" style="width:65%;background:#3b82f6"></div></div>
+        <span class="conf-pct" style="color:#3b82f6">65%</span>
+      </div>
+      <div class="card-simple-reason">Price is getting squeezed into a triangle. A big move is coming — direction unclear until Q4 results.</div>
+      <div class="expand-hint">↓ Tap to see full analysis</div>
+    </div>
+    <div class="expanded-panel">
+      <div class="exp-chart" style="background:#0a0a1a">
+        <svg viewBox="0 0 400 180" preserveAspectRatio="none">
+          <path d="M10,45 L50,75 L90,55 L130,85 L170,68 L210,90 L250,78 L300,88 L340,82" stroke="#3b82f6" stroke-width="2" fill="none"/>
+          <line x1="10" y1="40" x2="380" y2="85" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5,4" opacity=".7"/>
+          <line x1="10" y1="130" x2="380" y2="90" stroke="#10b981" stroke-width="1.5" stroke-dasharray="5,4" opacity=".7"/>
+          <rect x="340" y="40" width="55" height="100" fill="rgba(255,255,255,.03)" rx="4"/>
+          <text x="367" y="90" font-size="9" fill="#64748b" text-anchor="middle">Breakout</text>
+          <text x="367" y="102" font-size="9" fill="#64748b" text-anchor="middle">Zone</text>
+          <text x="30" y="32" font-size="9" fill="#fca5a5">Resistance</text>
+          <text x="30" y="145" font-size="9" fill="#6ee7b7">Support</text>
+        </svg>
+      </div>
+      <div class="exp-body">
+        <div class="exp-section">
+          <div class="exp-section-label">What is happening — in simple words</div>
+          <div class="plain-box" style="background:rgba(59,130,246,.07);border-color:rgba(59,130,246,.15)">
+            <p>TCS is forming a <span class="plain-highlight">Symmetrical Triangle</span> — imagine two lines slowly closing in on each other like a funnel. The price keeps making lower highs and higher lows, getting squeezed into a smaller and smaller range.</p>
+            <p>This means a <span class="plain-yellow">big move is coming very soon</span>, but we cannot tell yet if it will be up or down. The trigger will be <span class="plain-yellow">TCS Q4 results next week</span>. Good results = upward breakout. Disappointing results = downward break. <strong>Hold and wait — do not buy or sell until the breakout direction is clear.</strong></p>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">What to watch for</div>
+          <div class="prediction-row">
+            <div class="pred-item"><div class="pred-label">Breakout Up</div><div class="pred-value" style="color:#6ee7b7">₹4,080+</div></div>
+            <div class="pred-item"><div class="pred-label">Breakout Down</div><div class="pred-value" style="color:#fca5a5">₹3,750−</div></div>
+            <div class="pred-item"><div class="pred-label">Trigger Event</div><div class="pred-value" style="color:#fde68a;font-size:11px">Q4 Results</div></div>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">Evidence</div>
+          <div class="evidence-list">
+            <div class="evidence-item"><span class="ev-icon">🔺</span><div class="ev-text"><strong>Triangle tightening:</strong> 18 days of converging price action. <span>Typically breaks within 3–5 days.</span></div></div>
+            <div class="evidence-item"><span class="ev-icon">😐</span><div class="ev-text"><strong>RSI neutral at 51:</strong> No directional bias yet. <span>Market is genuinely undecided.</span></div></div>
+            <div class="evidence-item"><span class="ev-icon">⚠️</span><div class="ev-text"><strong>IT sector headwind:</strong> Crude oil and a strong dollar are creating pressure on IT margins. <span>Biases this slightly toward a downward break.</span></div></div>
+          </div>
+        </div>
+        <div class="exp-section">
+          <div class="exp-section-label">Technical indicators</div>
+          <div class="indicators-row">
+            <span class="ind-chip ind-neutral">RSI 51 — Neutral</span>
+            <span class="ind-chip ind-neutral">MACD Flat</span>
+            <span class="ind-chip ind-neutral">At 50-Day MA</span>
+            <span class="ind-chip ind-bear">Volume Declining</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="design-note">
+  <strong>Design note:</strong> This is how every card on the Overview dashboard will work. Each one shows a live mini chart with the detected pattern. Click to expand for the full analysis — always in plain English with a clear prediction, the evidence behind it, and what could go wrong. The charts will be real TradingView candlestick charts in the final build.
+</div>
+
+<script>
+function toggleCard(id) {
+  const card = document.getElementById(id);
+  card.classList.toggle('expanded');
+}
+</script>
+</body>
+</html>

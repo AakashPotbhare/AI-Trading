@@ -3,9 +3,35 @@
    Uses itc- prefix to match IndiaTradingCopilotApp.ts
    =================================================== */
 
-/* ── A: Panel shell override ─────────────────────── */
+/* ── A: Finance variant full-viewport shell ──────── */
+/* These three wrapper divs in panel-layout.ts have no CSS by default,
+   which means .panel's height:100% resolves to auto → no scroll.
+   This fixes the entire scroll chain from #app down to .itc-main. */
+.finance-app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.finance-app-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.finance-app-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── B: Panel shell override ─────────────────────── */
 .itc-shell-panel { border:none!important; border-radius:0!important; box-shadow:none!important; background:transparent!important }
-.itc-shell-content { padding:0!important; overflow:hidden!important; height:100%; display:flex; flex-direction:column }
+.itc-shell-content { padding:0!important; overflow:hidden!important; display:flex; flex-direction:column; min-height:0 }
 
 /* ── B: Design tokens ────────────────────────────── */
 .itc-app {
@@ -39,7 +65,7 @@
 .itc-theme-btn:hover { border-color:var(--b3); color:var(--t1) }
 
 /* ── D: Shell ─────────────────────────────────────── */
-.itc-shell { display:flex; flex:1; overflow:hidden }
+.itc-shell { display:flex; flex:1; overflow:hidden; min-height:0 }
 
 /* ── E: Sidebar ───────────────────────────────────── */
 .itc-sidebar { width:200px; background:var(--s1); border-right:1px solid var(--b1); display:flex; flex-direction:column; flex-shrink:0; padding:12px 0 }
@@ -60,7 +86,7 @@
 .itc-profile-av { width:26px; height:26px; border-radius:4px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:#fff; flex-shrink:0 }
 
 /* ── F: Main + Page system ────────────────────────── */
-.itc-main { flex:1; overflow-y:auto; background:var(--bg) }
+.itc-main { flex:1; overflow-y:auto; background:var(--bg); min-height:0 }
 .itc-pg { display:none; flex-direction:column; opacity:0; transition:opacity 0.1s }
 .itc-pg.is-active { display:flex; opacity:1 }
 .itc-page-bar { padding:16px 22px 0; display:flex; align-items:baseline; justify-content:space-between; flex-shrink:0 }

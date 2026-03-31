@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>India Trading Intelligence — Design Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #080c14;
+  --surface: #0d1424;
+  --surface2: #111827;
+  --border: #1e2d45;
+  --border2: #243552;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --muted2: #4a5568;
+  --accent: #3b82f6;
+  --accent2: #1d4ed8;
+  --green: #10b981;
+  --green-bg: #052e16;
+  --green-text: #6ee7b7;
+  --red: #ef4444;
+  --red-bg: #2d0b0b;
+  --red-text: #fca5a5;
+  --yellow: #f59e0b;
+  --yellow-bg: #1c1002;
+  --yellow-text: #fde68a;
+  --purple: #8b5cf6;
+  --sidebar-w: 220px;
+}
+
+/* LIGHT MODE overrides */
+body.light {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --border: #e2e8f0;
+  --border2: #cbd5e1;
+  --text: #0f172a;
+  --muted: #64748b;
+  --muted2: #94a3b8;
+  --green-bg: #dcfce7;
+  --green-text: #166534;
+  --red-bg: #fee2e2;
+  --red-text: #991b1b;
+  --yellow-bg: #fef9c3;
+  --yellow-text: #854d0e;
+}
+body.light .topbar-logo-text { color: #0f172a; }
+body.light .ticker-val { color: #0f172a; }
+body.light .profile-name { color: #0f172a; }
+body.light .stat-card { box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+body.light .card { box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+body.light .sidebar { box-shadow: 1px 0 0 var(--border); }
+
+/* TOGGLE */
+.theme-toggle {
+  display: flex; align-items: center; gap: 0;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px; cursor: pointer;
+  flex-shrink: 0; margin-left: 12px; transition: all .2s;
+}
+.toggle-opt {
+  padding: 3px 10px; border-radius: 16px; font-size: 12px;
+  transition: all .2s; user-select: none; line-height: 1.4;
+}
+.toggle-opt.active {
+  background: var(--accent); color: #fff; font-weight: 600;
+}
+.toggle-opt:not(.active) { color: var(--muted); }
+
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; transition: background .25s, color .25s; }
+
+/* TOP BAR — market ticker */
+.topbar {
+  height: 40px; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 16px; gap: 0; flex-shrink: 0;
+  overflow: hidden;
+}
+.topbar-logo { display: flex; align-items: center; gap: 8px; margin-right: 24px; flex-shrink: 0; }
+.topbar-logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.topbar-logo-text { font-size: 13px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
+.ticker-scroll { display: flex; gap: 0; overflow: hidden; flex: 1; }
+.ticker-item { display: flex; align-items: center; gap: 8px; padding: 0 16px; border-right: 1px solid var(--border); flex-shrink: 0; }
+.ticker-name { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .3px; }
+.ticker-val { font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--text); }
+.ticker-chg { font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.up { color: var(--green); } .dn { color: var(--red); } .flat { color: var(--muted); }
+.topbar-time { margin-left: auto; font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; padding-left: 16px; border-left: 1px solid var(--border); }
+.market-status { display: flex; align-items: center; gap: 6px; margin-left: 16px; flex-shrink: 0; }
+.mstatus-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+.mstatus-text { font-size: 11px; color: var(--green); font-weight: 600; }
+
+/* LAYOUT */
+.shell { display: flex; flex: 1; overflow: hidden; }
+
+/* SIDEBAR */
+.sidebar {
+  width: var(--sidebar-w); background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; flex-shrink: 0;
+}
+.sidebar-section { padding: 8px; }
+.sidebar-label { font-size: 10px; font-weight: 700; color: var(--muted2); letter-spacing: .8px; text-transform: uppercase; padding: 8px 10px 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+  cursor: pointer; transition: all .15s; margin-bottom: 1px;
+}
+.nav-item:hover { background: var(--surface2); }
+.nav-item.active { background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.2); }
+.nav-icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+.nav-text { font-size: 13px; font-weight: 500; color: var(--muted); }
+.nav-item.active .nav-text { color: var(--accent); font-weight: 600; }
+.nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; border-radius: 10px; padding: 1px 6px; }
+.nav-badge-green { background: var(--green); }
+.sidebar-divider { height: 1px; background: var(--border); margin: 8px 8px; }
+.sidebar-bottom { margin-top: auto; padding: 8px; }
+.sidebar-profile {
+  display: flex; align-items: center; gap: 10px; padding: 10px;
+  border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
+}
+.profile-avatar { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0; }
+.profile-info { flex: 1; min-width: 0; }
+.profile-name { font-size: 12px; font-weight: 600; color: var(--text); }
+.profile-role { font-size: 11px; color: var(--muted); }
+
+/* MAIN */
+.main { flex: 1; overflow-y: auto; background: var(--bg); }
+
+/* PAGE HEADER */
+.page-header { padding: 20px 24px 0; display: flex; align-items: flex-start; justify-content: space-between; }
+.page-title { font-size: 22px; font-weight: 800; color: var(--text); letter-spacing: -.5px; }
+.page-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.btn { padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; transition: all .15s; }
+.btn-secondary { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+.btn-secondary:hover { border-color: var(--border2); color: var(--text); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent2); }
+
+/* CONTENT GRID */
+.content { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+/* ALERT BANNER */
+.alert-banner {
+  background: linear-gradient(135deg, rgba(245,158,11,.08) 0%, rgba(239,68,68,.06) 100%);
+  border: 1px solid rgba(245,158,11,.2); border-radius: 10px;
+  padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+}
+.alert-icon { font-size: 15px; flex-shrink: 0; }
+.alert-text { font-size: 12px; color: var(--yellow-text); flex: 1; }
+.alert-text strong { color: var(--yellow); }
+.alert-dismiss { font-size: 11px; color: var(--muted); cursor: pointer; margin-left: 8px; flex-shrink: 0; }
+
+/* STATS ROW */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 16px; cursor: pointer; transition: border-color .15s;
+}
+.stat-card:hover { border-color: var(--border2); }
+.stat-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .3px; text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.stat-value { font-size: 22px; font-weight: 800; font-family: 'JetBrains Mono', monospace; letter-spacing: -1px; }
+.stat-meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; align-items: center; gap: 4px; }
+.stat-change { font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+
+/* TWO COLUMN */
+.two-col { display: grid; grid-template-columns: 1fr 380px; gap: 16px; }
+
+/* CARD */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+}
+.card-header {
+  padding: 14px 16px 12px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-title { font-size: 13px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.card-title-dot { width: 7px; height: 7px; border-radius: 50%; }
+.card-action { font-size: 11px; color: var(--accent); cursor: pointer; font-weight: 600; }
+
+/* TRADE IDEAS */
+.trade-list { display: flex; flex-direction: column; }
+.trade-row {
+  display: flex; align-items: center; padding: 12px 16px; gap: 12px;
+  border-bottom: 1px solid var(--border); transition: background .12s; cursor: pointer;
+}
+.trade-row:last-child { border-bottom: none; }
+.trade-row:hover { background: rgba(255,255,255,.02); }
+.trade-badge {
+  font-size: 10px; font-weight: 800; letter-spacing: .6px; padding: 3px 8px;
+  border-radius: 5px; flex-shrink: 0; min-width: 48px; text-align: center;
+}
+.badge-buy { background: rgba(16,185,129,.15); color: var(--green-text); border: 1px solid rgba(16,185,129,.25); }
+.badge-sell { background: rgba(239,68,68,.15); color: var(--red-text); border: 1px solid rgba(239,68,68,.25); }
+.badge-hold { background: rgba(59,130,246,.1); color: #93c5fd; border: 1px solid rgba(59,130,246,.2); }
+.trade-info { flex: 1; min-width: 0; }
+.trade-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.trade-reason { font-size: 11px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trade-right { text-align: right; flex-shrink: 0; }
+.confidence-bar-wrap { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.confidence-pct { font-size: 13px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+.conf-high { color: var(--green); }
+.conf-mid { color: var(--yellow); }
+.trade-price { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+.conf-bar { width: 60px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 4px; margin-left: auto; }
+.conf-fill { height: 100%; border-radius: 2px; }
+
+/* SIGNALS PANEL */
+.signal-list { display: flex; flex-direction: column; gap: 0; }
+.signal-item {
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 16px;
+  border-bottom: 1px solid var(--border); cursor: pointer; transition: background .12s;
+}
+.signal-item:last-child { border-bottom: none; }
+.signal-item:hover { background: rgba(255,255,255,.02); }
+.signal-indicator { width: 3px; border-radius: 2px; flex-shrink: 0; align-self: stretch; margin-top: 2px; }
+.signal-content { flex: 1; min-width: 0; }
+.signal-title { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.4; }
+.signal-impact { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.signal-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; margin-top: 1px; }
+.tag-warn { background: var(--yellow-bg); color: var(--yellow-text); }
+.tag-bull { background: var(--green-bg); color: var(--green-text); }
+.tag-bear { background: var(--red-bg); color: var(--red-text); }
+.tag-info { background: rgba(59,130,246,.1); color: #93c5fd; }
+
+/* SECTOR GRID */
+.sector-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px 16px; }
+.sector-cell {
+  border-radius: 8px; padding: 10px 10px 8px; cursor: pointer; transition: opacity .15s;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.sector-cell:hover { opacity: .85; }
+.sector-cell-name { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.sector-cell-val { font-size: 14px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+.sector-cell-chg { font-size: 10px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+.sec-up { background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.2); color: var(--green); }
+.sec-dn { background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.15); color: var(--red); }
+.sec-flat { background: var(--surface2); border: 1px solid var(--border); color: var(--muted); }
+
+/* PORTFOLIO MINI */
+.port-row {
+  display: flex; align-items: center; padding: 10px 16px; gap: 10px;
+  border-bottom: 1px solid var(--border); transition: background .12s;
+}
+.port-row:last-child { border-bottom: none; }
+.port-logo { width: 28px; height: 28px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: var(--muted); flex-shrink: 0; }
+.port-info { flex: 1; min-width: 0; }
+.port-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.port-shares { font-size: 11px; color: var(--muted); }
+.port-right { text-align: right; }
+.port-val { font-size: 13px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--text); }
+.port-pnl { font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+
+/* DESIGN NOTE */
+.design-note {
+  position: fixed; bottom: 16px; right: 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 14px; font-size: 12px; color: var(--muted);
+  max-width: 260px; line-height: 1.5; z-index: 100;
+}
+.design-note strong { color: var(--text); display: block; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-logo">
+    <div class="topbar-logo-dot"></div>
+    <div class="topbar-logo-text">IndiaTradeIQ</div>
+  </div>
+  <div class="ticker-scroll">
+    <div class="ticker-item">
+      <span class="ticker-name">NIFTY 50</span>
+      <span class="ticker-val">24,312.85</span>
+      <span class="ticker-chg up">+1.24%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-name">SENSEX</span>
+      <span class="ticker-val">80,145.30</span>
+      <span class="ticker-chg up">+0.91%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-name">BANK NIFTY</span>
+      <span class="ticker-val">51,203.40</span>
+      <span class="ticker-chg up">+1.55%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-name">NIFTY IT</span>
+      <span class="ticker-val">38,420.10</span>
+      <span class="ticker-chg dn">−0.43%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-name">USD/INR</span>
+      <span class="ticker-val">83.42</span>
+      <span class="ticker-chg dn">+0.28%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-name">GOLD (MCX)</span>
+      <span class="ticker-val">71,240</span>
+      <span class="ticker-chg up">+0.62%</span>
+    </div>
+    <div class="ticker-item">
+      <span class="ticker-name">CRUDE OIL</span>
+      <span class="ticker-val">$84.20</span>
+      <span class="ticker-chg up">+2.41%</span>
+    </div>
+  </div>
+  <div class="market-status">
+    <div class="mstatus-dot"></div>
+    <span class="mstatus-text">MARKET OPEN</span>
+  </div>
+  <div class="topbar-time">10:42:31 IST</div>
+  <div class="theme-toggle" onclick="toggleTheme()" id="themeToggle" title="Toggle light/dark mode">
+    <span class="toggle-opt active" id="darkOpt">🌙 Dark</span>
+    <span class="toggle-opt" id="lightOpt">☀️ Light</span>
+  </div>
+</div>
+
+<script>
+function toggleTheme() {
+  const body = document.body;
+  const darkOpt = document.getElementById('darkOpt');
+  const lightOpt = document.getElementById('lightOpt');
+  const isLight = body.classList.toggle('light');
+  darkOpt.classList.toggle('active', !isLight);
+  lightOpt.classList.toggle('active', isLight);
+}
+</script>
+
+<!-- SHELL -->
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Main</div>
+      <div class="nav-item active">
+        <span class="nav-icon">⬛</span>
+        <span class="nav-text">Overview</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">💡</span>
+        <span class="nav-text">Trade Ideas</span>
+        <span class="nav-badge nav-badge-green">4</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">🌏</span>
+        <span class="nav-text">Intelligence</span>
+        <span class="nav-badge">2</span>
+      </div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">My Trading</div>
+      <div class="nav-item">
+        <span class="nav-icon">📁</span>
+        <span class="nav-text">Portfolio</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📋</span>
+        <span class="nav-text">Watchlist</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">📈</span>
+        <span class="nav-text">Journal</span>
+      </div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Tools</div>
+      <div class="nav-item">
+        <span class="nav-icon">🧮</span>
+        <span class="nav-text">Risk Calculator</span>
+      </div>
+      <div class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-text">Settings</span>
+      </div>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="sidebar-profile">
+        <div class="profile-avatar">S</div>
+        <div class="profile-info">
+          <div class="profile-name">Sahithi</div>
+          <div class="profile-role">Pro Trader</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header">
+      <div>
+        <div class="page-title">Market Overview</div>
+        <div class="page-sub">Thursday, 27 March 2026 · NSE/BSE · Live data</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-secondary">↻ Refresh</button>
+        <button class="btn btn-primary">+ Add to Watchlist</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ALERT BANNER -->
+      <div class="alert-banner">
+        <span class="alert-icon">⚠️</span>
+        <span class="alert-text"><strong>Global Alert:</strong> Crude oil up 2.4% — monitoring impact on ONGC, Indian Oil, Reliance. Fed minutes due tonight at 11:30 PM IST.</span>
+        <span class="alert-dismiss">Dismiss</span>
+      </div>
+
+      <!-- STATS ROW -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label"><span>📊</span> NIFTY 50</div>
+          <div class="stat-value up">24,312</div>
+          <div class="stat-meta"><span class="stat-change up">+1.24%</span> · Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span>💼</span> Portfolio</div>
+          <div class="stat-value" style="color:#e2e8f0">₹4,28,500</div>
+          <div class="stat-meta"><span class="stat-change up">+₹5,240</span> · Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span>💡</span> Active Ideas</div>
+          <div class="stat-value" style="color:#3b82f6">4</div>
+          <div class="stat-meta">2 BUY · 1 SELL · 1 HOLD</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label"><span>🌏</span> Global Risk</div>
+          <div class="stat-value" style="color:#f59e0b">Medium</div>
+          <div class="stat-meta"><span style="color:#f59e0b">2 signals</span> · affecting India</div>
+        </div>
+      </div>
+
+      <!-- TWO COLUMN -->
+      <div class="two-col">
+
+        <!-- LEFT: Trade Ideas + Sectors -->
+        <div style="display:flex;flex-direction:column;gap:16px">
+
+          <!-- SECTOR HEATMAP -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title"><span class="card-title-dot" style="background:#3b82f6"></span>Sector Performance</span>
+              <span class="card-action">View All →</span>
+            </div>
+            <div class="sector-grid">
+              <div class="sector-cell sec-up"><div class="sector-cell-name">Banking</div><div class="sector-cell-val">+1.55%</div></div>
+              <div class="sector-cell sec-up"><div class="sector-cell-name">Energy</div><div class="sector-cell-val">+2.10%</div></div>
+              <div class="sector-cell sec-dn"><div class="sector-cell-name">IT</div><div class="sector-cell-val">−0.43%</div></div>
+              <div class="sector-cell sec-up"><div class="sector-cell-name">Pharma</div><div class="sector-cell-val">+0.88%</div></div>
+              <div class="sector-cell sec-up"><div class="sector-cell-name">Auto</div><div class="sector-cell-val">+1.22%</div></div>
+              <div class="sector-cell sec-flat"><div class="sector-cell-name">FMCG</div><div class="sector-cell-val">−0.05%</div></div>
+              <div class="sector-cell sec-up"><div class="sector-cell-name">Metal</div><div class="sector-cell-val">+1.67%</div></div>
+              <div class="sector-cell sec-dn"><div class="sector-cell-name">Realty</div><div class="sector-cell-val">−0.31%</div></div>
+            </div>
+          </div>
+
+          <!-- TRADE IDEAS -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title"><span class="card-title-dot" style="background:#10b981"></span>AI Trade Ideas <span style="font-size:11px;font-weight:400;color:var(--muted);margin-left:4px">Updated 2 min ago</span></span>
+              <span class="card-action">View All →</span>
+            </div>
+            <div class="trade-list">
+              <div class="trade-row">
+                <span class="trade-badge badge-buy">BUY</span>
+                <div class="trade-info">
+                  <div class="trade-name">RELIANCE INDUSTRIES</div>
+                  <div class="trade-reason">Bullish engulfing at support · Energy tailwind from oil rally</div>
+                </div>
+                <div class="trade-right">
+                  <div class="confidence-bar-wrap"><span class="confidence-pct conf-high">88%</span></div>
+                  <div class="conf-bar"><div class="conf-fill" style="width:88%;background:var(--green)"></div></div>
+                  <div class="trade-price">₹2,847 · SL ₹2,780</div>
+                </div>
+              </div>
+              <div class="trade-row">
+                <span class="trade-badge badge-buy">BUY</span>
+                <div class="trade-info">
+                  <div class="trade-name">HDFC BANK</div>
+                  <div class="trade-reason">Breaking resistance at ₹1,640 · Banking sector strength</div>
+                </div>
+                <div class="trade-right">
+                  <div class="confidence-bar-wrap"><span class="confidence-pct conf-high">81%</span></div>
+                  <div class="conf-bar"><div class="conf-fill" style="width:81%;background:var(--green)"></div></div>
+                  <div class="trade-price">₹1,645 · SL ₹1,610</div>
+                </div>
+              </div>
+              <div class="trade-row">
+                <span class="trade-badge badge-sell">SELL</span>
+                <div class="trade-info">
+                  <div class="trade-name">WIPRO</div>
+                  <div class="trade-reason">IT sector headwind · Fed hawkish tone · RSI overbought</div>
+                </div>
+                <div class="trade-right">
+                  <div class="confidence-bar-wrap"><span class="confidence-pct conf-mid">73%</span></div>
+                  <div class="conf-bar"><div class="conf-fill" style="width:73%;background:var(--yellow)"></div></div>
+                  <div class="trade-price">₹540 · TP ₹505</div>
+                </div>
+              </div>
+              <div class="trade-row">
+                <span class="trade-badge badge-hold">HOLD</span>
+                <div class="trade-info">
+                  <div class="trade-name">TCS</div>
+                  <div class="trade-reason">Mixed signals — wait for post-earnings clarity</div>
+                </div>
+                <div class="trade-right">
+                  <div class="confidence-bar-wrap"><span class="confidence-pct" style="color:var(--muted)">65%</span></div>
+                  <div class="conf-bar"><div class="conf-fill" style="width:65%;background:var(--accent)"></div></div>
+                  <div class="trade-price">₹3,920</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div style="display:flex;flex-direction:column;gap:16px">
+
+          <!-- GLOBAL SIGNALS -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title"><span class="card-title-dot" style="background:#f59e0b"></span>Global Signals · India Impact</span>
+              <span class="card-action">Full View →</span>
+            </div>
+            <div class="signal-list">
+              <div class="signal-item">
+                <div class="signal-indicator" style="background:var(--red)"></div>
+                <div class="signal-content">
+                  <div class="signal-title">Fed hawkish tone at March meeting</div>
+                  <div class="signal-impact">FII outflows likely → Nifty resistance at 24,400</div>
+                </div>
+                <span class="signal-tag tag-bear">RISK</span>
+              </div>
+              <div class="signal-item">
+                <div class="signal-indicator" style="background:var(--yellow)"></div>
+                <div class="signal-content">
+                  <div class="signal-title">Crude oil +2.4% on supply cuts</div>
+                  <div class="signal-impact">Energy stocks: positive · Aviation, Paint: negative</div>
+                </div>
+                <span class="signal-tag tag-warn">WATCH</span>
+              </div>
+              <div class="signal-item">
+                <div class="signal-indicator" style="background:var(--green)"></div>
+                <div class="signal-content">
+                  <div class="signal-title">China PMI contraction continues</div>
+                  <div class="signal-impact">India export market share gain · Pharma & Chemicals</div>
+                </div>
+                <span class="signal-tag tag-bull">BULL</span>
+              </div>
+              <div class="signal-item">
+                <div class="signal-indicator" style="background:var(--accent)"></div>
+                <div class="signal-content">
+                  <div class="signal-title">USD/INR stable at 83.4</div>
+                  <div class="signal-impact">Rupee steady — IT margins neutral, no FX headwind</div>
+                </div>
+                <span class="signal-tag tag-info">INFO</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PORTFOLIO MINI -->
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title"><span class="card-title-dot" style="background:#8b5cf6"></span>My Portfolio</span>
+              <span class="card-action">Manage →</span>
+            </div>
+            <div>
+              <div class="port-row">
+                <div class="port-logo">RL</div>
+                <div class="port-info"><div class="port-name">RELIANCE</div><div class="port-shares">50 shares</div></div>
+                <div class="port-right"><div class="port-val">₹1,42,350</div><div class="port-pnl up">+₹3,100 (+2.2%)</div></div>
+              </div>
+              <div class="port-row">
+                <div class="port-logo">HF</div>
+                <div class="port-info"><div class="port-name">HDFC BANK</div><div class="port-shares">80 shares</div></div>
+                <div class="port-right"><div class="port-val">₹1,31,600</div><div class="port-pnl up">+₹2,400 (+1.9%)</div></div>
+              </div>
+              <div class="port-row">
+                <div class="port-logo">TC</div>
+                <div class="port-info"><div class="port-name">TCS</div><div class="port-shares">20 shares</div></div>
+                <div class="port-right"><div class="port-val">₹78,400</div><div class="port-pnl dn">−₹260 (−0.3%)</div></div>
+              </div>
+              <div class="port-row">
+                <div class="port-logo">WP</div>
+                <div class="port-info"><div class="port-name">WIPRO</div><div class="port-shares">140 shares</div></div>
+                <div class="port-right"><div class="port-val">₹75,600</div><div class="port-pnl dn">−₹560 (−0.7%)</div></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- DESIGN NOTE -->
+<div class="design-note">
+  <strong>Design Preview</strong>
+  This is the Overview screen of the India Trading dashboard. Everything is live-data ready. Click around — it's interactive. Let me know what to change.
+</div>
+
+</body>
+</html>

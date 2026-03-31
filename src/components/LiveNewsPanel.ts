@@ -81,6 +81,16 @@ const TECH_LIVE_CHANNELS: LiveChannel[] = [
   { id: 'nasa', name: 'Sen Space Live', handle: '@NASA', fallbackVideoId: 'aB1yRz0HhdY', useFallbackOnly: true },
 ];
 
+// Finance variant: India-first business and markets channels
+const FINANCE_LIVE_CHANNELS: LiveChannel[] = [
+  { id: 'cnbc-tv18', name: 'CNBC TV18', handle: '@cnbc-tv18' },
+  { id: 'zee-business', name: 'Zee Business', handle: '@zeebusiness' },
+  { id: 'et-now', name: 'ET NOW', handle: '@etnow' },
+  { id: 'ndtv-profit', name: 'NDTV Profit', handle: '@ndtvprofitindia' },
+  { id: 'india-today', name: 'India Today', handle: '@indiatoday', fallbackVideoId: 'sYZtOFzM78M' },
+  { id: 'wion', name: 'WION', handle: '@WION' },
+];
+
 // Optional channels users can add from the "Available Channels" tab UI
 // Includes default channels so they appear in the grid for toggle on/off
 export const OPTIONAL_LIVE_CHANNELS: LiveChannel[] = [
@@ -136,6 +146,10 @@ export const OPTIONAL_LIVE_CHANNELS: LiveChannel[] = [
   { id: 'ann-news', name: 'ANN News', handle: '@ANNnewsCH' },
   { id: 'ntv-news', name: 'NTV News (Japan)', handle: '@ntv_news' },
   { id: 'cti-news', name: 'CTI News (Taiwan)', handle: '@中天新聞CtiNews' },
+  { id: 'cnbc-tv18', name: 'CNBC TV18', handle: '@cnbc-tv18' },
+  { id: 'zee-business', name: 'Zee Business', handle: '@zeebusiness' },
+  { id: 'et-now', name: 'ET NOW', handle: '@etnow' },
+  { id: 'ndtv-profit', name: 'NDTV Profit', handle: '@ndtvprofitindia' },
   { id: 'wion', name: 'WION', handle: '@WION' },
   { id: 'ndtv', name: 'NDTV 24x7', handle: '@NDTV' },
   { id: 'cgtn', name: 'CGTN', hlsUrl: 'https://news.cgtn.com/resource/live/english/cgtn-news.m3u8', useFallbackOnly: true },
@@ -191,7 +205,7 @@ const _REGION_ENTRIES: { key: string; labelKey: string; channelIds: string[] }[]
   { key: 'na', labelKey: 'components.liveNews.regionNorthAmerica', channelIds: ['bloomberg', 'cnbc', 'yahoo', 'cnn', 'fox-news', 'newsmax', 'abc-news', 'cbs-news', 'nbc-news', 'cbc-news', 'ctv-news', 'reuters-tv', 'nasa'] },
   { key: 'eu', labelKey: 'components.liveNews.regionEurope', channelIds: ['sky', 'euronews', 'dw', 'france24', 'bbc-news', 'gb-news', 'the-guardian', 'france24-en', 'phoenix', 'rtp3', 'welt', 'rtve', 'trt-haber', 'ntv-turkey', 'cnn-turk', 'tv-rain', 'rt', 'tvp-info', 'telewizja-republika', 'tagesschau24', 'euronews-fr', 'euronews-gr', 'skai-tv', 'ert-news', 'france24-fr', 'france-info', 'bfmtv', 'tv5monde-info', 'nrk1', 'aljazeera-balkans'] },
   { key: 'latam', labelKey: 'components.liveNews.regionLatinAmerica', channelIds: ['cnn-brasil', 'jovem-pan', 'record-news', 'band-jornalismo', 'tn-argentina', 'c5n', 'milenio', 'noticias-caracol', 'ntn24', 't13', 'dw-espanol', 'rt-espanol', 'cgtn-espanol'] },
-  { key: 'asia', labelKey: 'components.liveNews.regionAsia', channelIds: ['tbs-news', 'ann-news', 'ntv-news', 'cti-news', 'cgtn', 'wion', 'ndtv', 'cna-asia', 'nhk-world', 'arirang-news', 'india-today', 'abp-news'] },
+  { key: 'asia', labelKey: 'components.liveNews.regionAsia', channelIds: ['cnbc-tv18', 'zee-business', 'et-now', 'ndtv-profit', 'india-today', 'wion', 'ndtv', 'abp-news', 'tbs-news', 'ann-news', 'ntv-news', 'cti-news', 'cgtn', 'cna-asia', 'nhk-world', 'arirang-news'] },
   { key: 'me', labelKey: 'components.liveNews.regionMiddleEast', channelIds: ['alarabiya', 'aljazeera', 'al-hadath', 'sky-news-arabia', 'trt-world', 'iran-intl', 'press-tv', 'cgtn-arabic', 'kan-11', 'i24-news', 'asharq-news', 'aljazeera-arabic', 'aljazeera-mubasher', 'alarabiya-business', 'al-qahera-news', 'dw-arabic', 'rt-arabic', 'rudaw'] },
   { key: 'africa', labelKey: 'components.liveNews.regionAfrica', channelIds: ['africanews', 'channels-tv', 'ktn-news', 'enca', 'sabc-news', 'arise-news'] },
   { key: 'oc', labelKey: 'components.liveNews.regionOceania', channelIds: ['abc-news-au'] },
@@ -200,7 +214,22 @@ export const OPTIONAL_CHANNEL_REGIONS: { key: string; labelKey: string; channelI
   ..._REGION_ENTRIES,
 ];
 
-const DEFAULT_LIVE_CHANNELS = SITE_VARIANT === 'tech' ? TECH_LIVE_CHANNELS : SITE_VARIANT === 'happy' ? [] : FULL_LIVE_CHANNELS;
+const DEFAULT_LIVE_CHANNELS = SITE_VARIANT === 'finance'
+  ? FINANCE_LIVE_CHANNELS
+  : SITE_VARIANT === 'tech'
+    ? TECH_LIVE_CHANNELS
+    : SITE_VARIANT === 'happy'
+      ? []
+      : FULL_LIVE_CHANNELS;
+
+const FINANCE_PRIMARY_CHANNEL_ID = 'cnbc-tv18';
+
+function getVariantBuiltinChannels(): LiveChannel[] {
+  if (SITE_VARIANT === 'finance') return FINANCE_LIVE_CHANNELS;
+  if (SITE_VARIANT === 'tech') return TECH_LIVE_CHANNELS;
+  if (SITE_VARIANT === 'happy') return [];
+  return FULL_LIVE_CHANNELS;
+}
 
 /** Default channel list for the current variant (for restore in channel management). */
 export function getDefaultLiveChannels(): LiveChannel[] {
@@ -209,6 +238,9 @@ export function getDefaultLiveChannels(): LiveChannel[] {
 
 /** Returns optional channels filtered by user country. Channels without geoAvailability pass through. */
 export function getFilteredOptionalChannels(userCountry: string | null): LiveChannel[] {
+  if (SITE_VARIANT === 'finance') {
+    return [...FINANCE_LIVE_CHANNELS];
+  }
   if (!userCountry) return OPTIONAL_LIVE_CHANNELS;
   const uc = userCountry.toUpperCase();
   return OPTIONAL_LIVE_CHANNELS.filter((c) => !c.geoAvailability || c.geoAvailability.includes(uc));
@@ -216,6 +248,15 @@ export function getFilteredOptionalChannels(userCountry: string | null): LiveCha
 
 /** Returns region entries with geo-restricted channel IDs removed for the user's country. */
 export function getFilteredChannelRegions(userCountry: string | null): typeof OPTIONAL_CHANNEL_REGIONS {
+  if (SITE_VARIANT === 'finance') {
+    return [
+      {
+        key: 'india-business',
+        labelKey: 'components.liveNews.regionAsia',
+        channelIds: FINANCE_LIVE_CHANNELS.map((channel) => channel.id),
+      },
+    ];
+  }
   if (!userCountry) return OPTIONAL_CHANNEL_REGIONS;
   const filtered = getFilteredOptionalChannels(userCountry);
   const allowedIds = new Set(filtered.map((c) => c.id));
@@ -311,18 +352,26 @@ if (import.meta.env.DEV) {
 
 export const BUILTIN_IDS = new Set([
   ...FULL_LIVE_CHANNELS.map((c) => c.id),
+  ...FINANCE_LIVE_CHANNELS.map((c) => c.id),
   ...TECH_LIVE_CHANNELS.map((c) => c.id),
   ...OPTIONAL_LIVE_CHANNELS.map((c) => c.id),
 ]);
 
 export function loadChannelsFromStorage(): LiveChannel[] {
   const stored = loadFromStorage<StoredLiveChannels>(STORAGE_KEYS.liveChannels, DEFAULT_STORED);
-  const order = stored.order?.length ? stored.order : DEFAULT_STORED.order;
+  const variantBuiltinChannels = getVariantBuiltinChannels();
+  const variantBuiltinIds = new Set(variantBuiltinChannels.map((channel) => channel.id));
+  const order = SITE_VARIANT === 'finance'
+    ? (stored.order?.filter((id) => variantBuiltinIds.has(id)) || [])
+    : stored.order?.length
+      ? stored.order
+      : DEFAULT_STORED.order;
   const channelMap = new Map<string, LiveChannel>();
   for (const c of FULL_LIVE_CHANNELS) channelMap.set(c.id, { ...c });
+  for (const c of FINANCE_LIVE_CHANNELS) channelMap.set(c.id, { ...c });
   for (const c of TECH_LIVE_CHANNELS) channelMap.set(c.id, { ...c });
   for (const c of OPTIONAL_LIVE_CHANNELS) channelMap.set(c.id, { ...c });
-  for (const c of stored.custom ?? []) {
+  for (const c of SITE_VARIANT === 'finance' ? [] : stored.custom ?? []) {
     if (c.id && c.handle) channelMap.set(c.id, { ...c });
   }
   const overrides = stored.displayNameOverrides ?? {};
@@ -331,20 +380,29 @@ export function loadChannelsFromStorage(): LiveChannel[] {
     if (ch) ch.name = name;
   }
   const result: LiveChannel[] = [];
-  for (const id of order) {
+  const resolvedOrder = order.length > 0
+    ? order
+    : variantBuiltinChannels.map((channel) => channel.id);
+  for (const id of resolvedOrder) {
     const ch = channelMap.get(id);
     if (ch) result.push(ch);
+  }
+  if (SITE_VARIANT === 'finance') {
+    return result.filter((channel) => variantBuiltinIds.has(channel.id));
   }
   return result;
 }
 
 export function saveChannelsToStorage(channels: LiveChannel[]): void {
-  const order = channels.map((c) => c.id);
-  const custom = channels.filter((c) => !BUILTIN_IDS.has(c.id));
+  const persistedChannels = SITE_VARIANT === 'finance'
+    ? channels.filter((channel) => FINANCE_LIVE_CHANNELS.some((item) => item.id === channel.id))
+    : channels;
+  const order = persistedChannels.map((c) => c.id);
+  const custom = persistedChannels.filter((c) => !BUILTIN_IDS.has(c.id));
   const builtinNames = new Map<string, string>();
-  for (const c of [...FULL_LIVE_CHANNELS, ...TECH_LIVE_CHANNELS, ...OPTIONAL_LIVE_CHANNELS]) builtinNames.set(c.id, c.name);
+  for (const c of [...FULL_LIVE_CHANNELS, ...FINANCE_LIVE_CHANNELS, ...TECH_LIVE_CHANNELS, ...OPTIONAL_LIVE_CHANNELS]) builtinNames.set(c.id, c.name);
   const displayNameOverrides: Record<string, string> = {};
-  for (const c of channels) {
+  for (const c of persistedChannels) {
     if (builtinNames.has(c.id) && c.name !== builtinNames.get(c.id)) {
       displayNameOverrides[c.id] = c.name;
     }
@@ -362,6 +420,7 @@ export class LiveNewsPanel extends Panel {
   private wasPlayingBeforeIdle = true;
   private muteBtn: HTMLButtonElement | null = null;
   private fullscreenBtn: HTMLButtonElement | null = null;
+  private youtubeBtn: HTMLAnchorElement | null = null;
   private isFullscreen = false;
   private liveBtn: HTMLButtonElement | null = null;
   private idleTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -408,7 +467,15 @@ export class LiveNewsPanel extends Panel {
 
   constructor() {
     // allow users to close the live news panel
-    super({ id: 'live-news', title: t('panels.liveNews'), className: 'panel-wide', closable: true });
+    super({
+      id: 'live-news',
+      title: SITE_VARIANT === 'finance' ? 'Live Business TV' : t('panels.liveNews'),
+      className: 'panel-wide',
+      closable: true,
+    });
+    if (SITE_VARIANT === 'finance') {
+      this.setDataBadge('live', 'India TV');
+    }
     this.insertLiveCountBadge(OPTIONAL_LIVE_CHANNELS.length);
     this.youtubeOrigin = LiveNewsPanel.resolveYouTubeOrigin();
     this.playerElementId = `live-news-player-${Date.now()}`;
@@ -416,7 +483,10 @@ export class LiveNewsPanel extends Panel {
     if (this.channels.length === 0) this.channels = getDefaultLiveChannels();
     const savedChannelId = loadFromStorage<string>(STORAGE_KEYS.activeChannel, '');
     const savedChannel = savedChannelId ? this.channels.find(c => c.id === savedChannelId) : null;
-    this.activeChannel = savedChannel ?? this.channels[0]!;
+    const financePrimaryChannel = SITE_VARIANT === 'finance'
+      ? this.channels.find((channel) => channel.id === FINANCE_PRIMARY_CHANNEL_ID)
+      : null;
+    this.activeChannel = savedChannel ?? financePrimaryChannel ?? this.channels[0]!;
     this.createLiveButton();
     this.createMuteButton();
     this.createChannelSwitcher();
@@ -743,8 +813,65 @@ export class LiveNewsPanel extends Panel {
     const header = this.element.querySelector('.panel-header');
     if (this.liveBtn) header?.appendChild(this.liveBtn);
     header?.appendChild(this.muteBtn);
+    this.createYouTubeButton();
 
     this.createFullscreenButton();
+  }
+
+  private getChannelWatchUrl(channel: LiveChannel): string {
+    if (channel.videoId) {
+      return `https://www.youtube.com/watch?v=${encodeURIComponent(channel.videoId)}`;
+    }
+    if (channel.handle) {
+      return `https://www.youtube.com/${encodeURIComponent(channel.handle)}`;
+    }
+    return 'https://www.youtube.com';
+  }
+
+  private shouldShowYouTubeHeaderLink(channel: LiveChannel): boolean {
+    return SITE_VARIANT === 'finance' || channel.id === 'cnbc-tv18' || channel.id === 'zee-business';
+  }
+
+  private getWatchLabel(channel: LiveChannel): string {
+    return SITE_VARIANT === 'finance' ? `Watch ${channel.name}` : 'YouTube';
+  }
+
+  private getFinanceFallbackHint(channel: LiveChannel): string {
+    if (SITE_VARIANT !== 'finance') return '';
+    return `${channel.name} may block embedded playback in your region. Open the live feed on YouTube if the inline player does not load.`;
+  }
+
+  private createYouTubeButton(): void {
+    if (!this.shouldShowYouTubeHeaderLink(this.activeChannel)) return;
+
+    this.youtubeBtn = document.createElement('a');
+    this.youtubeBtn.className = 'live-mute-btn';
+    this.youtubeBtn.target = '_blank';
+    this.youtubeBtn.rel = 'noopener noreferrer';
+    this.updateYouTubeButton();
+
+    const header = this.element.querySelector('.panel-header');
+    header?.appendChild(this.youtubeBtn);
+  }
+
+  private updateYouTubeButton(): void {
+    if (!this.youtubeBtn) {
+      if (this.shouldShowYouTubeHeaderLink(this.activeChannel)) {
+        this.createYouTubeButton();
+      }
+      return;
+    }
+
+    if (!this.shouldShowYouTubeHeaderLink(this.activeChannel)) {
+      this.youtubeBtn.remove();
+      this.youtubeBtn = null;
+      return;
+    }
+
+    this.youtubeBtn.href = this.getChannelWatchUrl(this.activeChannel);
+    this.youtubeBtn.title = `Watch ${this.activeChannel.name} on YouTube`;
+    this.youtubeBtn.setAttribute('aria-label', `Watch ${this.activeChannel.name} on YouTube`);
+    this.youtubeBtn.textContent = this.getWatchLabel(this.activeChannel);
   }
 
   private createFullscreenButton(): void {
@@ -992,6 +1119,7 @@ export class LiveNewsPanel extends Panel {
 
     this.activeChannel = channel;
     saveToStorage(STORAGE_KEYS.activeChannel, channel.id);
+    this.updateYouTubeButton();
 
     this.channelSwitcher?.querySelectorAll('.live-channel-btn').forEach(btn => {
       const btnEl = btn as HTMLElement;
@@ -1039,29 +1167,31 @@ export class LiveNewsPanel extends Panel {
   private showOfflineMessage(channel: LiveChannel): void {
     this.destroyPlayer();
     const safeName = escapeHtml(channel.name);
+    const watchUrl = this.getChannelWatchUrl(channel);
+    const financeHint = this.getFinanceFallbackHint(channel);
     this.content.innerHTML = `
       <div class="live-offline">
         <div class="offline-icon">📺</div>
         <div class="offline-text">${t('components.liveNews.notLive', { name: safeName })}</div>
+        ${financeHint ? `<div class="offline-text">${escapeHtml(financeHint)}</div>` : ''}
         <button class="offline-retry" onclick="this.closest('.panel').querySelector('.live-channel-btn.active')?.click()">${t('common.retry')}</button>
+        <a class="offline-retry" href="${sanitizeUrl(watchUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(this.getWatchLabel(channel))}</a>
       </div>
     `;
   }
 
   private showEmbedError(channel: LiveChannel, errorCode: number): void {
     this.destroyPlayer();
-    const watchUrl = channel.videoId
-      ? `https://www.youtube.com/watch?v=${encodeURIComponent(channel.videoId)}`
-      : channel.handle
-      ? `https://www.youtube.com/${encodeURIComponent(channel.handle)}`
-      : 'https://www.youtube.com';
+    const watchUrl = this.getChannelWatchUrl(channel);
     const safeName = escapeHtml(channel.name);
+    const financeHint = this.getFinanceFallbackHint(channel);
 
     this.content.innerHTML = `
       <div class="live-offline">
         <div class="offline-icon">!</div>
         <div class="offline-text">${t('components.liveNews.cannotEmbed', { name: safeName, code: String(errorCode) })}</div>
-        <a class="offline-retry" href="${sanitizeUrl(watchUrl)}" target="_blank" rel="noopener noreferrer">${t('components.liveNews.openOnYouTube')}</a>
+        ${financeHint ? `<div class="offline-text">${escapeHtml(financeHint)}</div>` : ''}
+        <a class="offline-retry" href="${sanitizeUrl(watchUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(this.getWatchLabel(channel))}</a>
       </div>
     `;
   }
@@ -1448,11 +1578,7 @@ export class LiveNewsPanel extends Panel {
 
   private showBotCheckPrompt(): void {
     const channel = this.activeChannel;
-    const watchUrl = channel.videoId
-      ? `https://www.youtube.com/watch?v=${encodeURIComponent(channel.videoId)}`
-      : channel.handle
-      ? `https://www.youtube.com/${encodeURIComponent(channel.handle)}`
-      : 'https://www.youtube.com';
+    const watchUrl = this.getChannelWatchUrl(channel);
 
     this.destroyPlayer();
     this.content.innerHTML = '';
@@ -1467,6 +1593,7 @@ export class LiveNewsPanel extends Panel {
     const text = document.createElement('div');
     text.className = 'offline-text';
     text.textContent = t('components.liveNews.botCheck', { name: channel.name }) || 'YouTube is requesting sign-in verification';
+    const financeHint = this.getFinanceFallbackHint(channel);
 
     const actions = document.createElement('div');
     actions.className = 'bot-check-actions';
@@ -1493,10 +1620,16 @@ export class LiveNewsPanel extends Panel {
     ytLink.href = watchUrl;
     ytLink.target = '_blank';
     ytLink.rel = 'noopener noreferrer';
-    ytLink.textContent = t('components.liveNews.openOnYouTube') || 'Open on YouTube';
+    ytLink.textContent = this.getWatchLabel(channel);
 
     actions.append(signinBtn, retryBtn, ytLink);
     wrapper.append(icon, text, actions);
+    if (financeHint) {
+      const hint = document.createElement('div');
+      hint.className = 'offline-text';
+      hint.textContent = financeHint;
+      wrapper.appendChild(hint);
+    }
     this.content.appendChild(wrapper);
   }
 
